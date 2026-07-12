@@ -4,7 +4,7 @@
 
 ```bash
 # Via brew cask (recommended)
-brew tap devstack/devstack
+brew tap harasya/devstack
 brew install --cask devstack
 
 # Postflight otomatis menjalankan xattr -rc
@@ -45,7 +45,7 @@ devstack install
 
 ```bash
 # Via Linuxbrew
-brew tap devstack/devstack
+brew tap harasya/devstack
 brew install --cask devstack
 
 # Atau via script

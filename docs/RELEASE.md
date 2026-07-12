@@ -13,7 +13,7 @@
 ## Step 1: Push to GitHub
 
 ```bash
-git remote add origin https://github.com/devstack/devstack.git
+git remote add origin https://github.com/harasya/devstack.git
 git push -u origin main
 git tag v1.0.0
 git push origin v1.0.0
