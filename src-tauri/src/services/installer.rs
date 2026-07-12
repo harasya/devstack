@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use std::process::Command;
 
 pub fn install_homebrew() -> Result<(), String> {

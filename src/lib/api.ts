@@ -77,6 +77,11 @@ export async function removeDns(): Promise<string> {
   return invoke("remove_dns");
 }
 
+// Notifications
+export async function sendNotification(title: string, body: string, level: string = "info"): Promise<void> {
+  return invoke("send_notification", { title, body, level });
+}
+
 // License
 export async function validateLicense(key: string): Promise<LicenseInfo> {
   return invoke("validate_license", { key });

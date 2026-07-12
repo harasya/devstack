@@ -39,7 +39,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function SettingsPage() {
   const doctorReport = useStore((s) => s.doctorReport);
-  const logs = useStore((s) => s.logs);
   const [dnsStatus, setDnsStatus] = useState("");
   const [licenseInfo, setLicenseInfo] = useState("");
 

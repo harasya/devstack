@@ -7,6 +7,7 @@ import type {
   DoctorReport,
 } from "@/lib/types";
 import * as api from "@/lib/api";
+import { sendNotification } from "@/lib/api";
 
 // Mock logs for demo — will be replaced by Tauri events
 const mockLogs: LogEntry[] = [
@@ -129,6 +130,7 @@ export const useStore = create<AppState>((set, get) => ({
         service: "core",
         message: "All services started",
       });
+      sendNotification("Devstack", "All services started", "info");
     } catch (e) {
       get().addLog({
         timestamp: new Date().toLocaleTimeString(),
@@ -137,6 +139,7 @@ export const useStore = create<AppState>((set, get) => ({
         service: "core",
         message: `Failed to start: ${e}`,
       });
+      sendNotification("Devstack", `Failed to start: ${e}`, "error");
     }
     get().fetchServices();
   },
@@ -150,6 +153,7 @@ export const useStore = create<AppState>((set, get) => ({
         service: "core",
         message: "All services stopped",
       });
+      sendNotification("Devstack", "All services stopped", "info");
     } catch (e) {
       get().addLog({
         timestamp: new Date().toLocaleTimeString(),
@@ -158,6 +162,7 @@ export const useStore = create<AppState>((set, get) => ({
         service: "core",
         message: `Failed to stop: ${e}`,
       });
+      sendNotification("Devstack", `Failed to stop: ${e}`, "error");
     }
     get().fetchServices();
   },
