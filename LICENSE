@@ -1,0 +1,26 @@
+# Devstack License
+
+Copyright (c) 2026 Devstack
+
+All Rights Reserved.
+
+This software ("Devstack") is proprietary and confidential.
+Unauthorized copying, distribution, modification, or use of this software,
+via any medium, is strictly prohibited without prior written permission.
+
+## Terms
+
+1. **Free Tier**: You may use Devstack Free for personal or internal
+   development purposes. Limited to 1 project.
+
+2. **Pro Tier**: Requires a paid license. Unlimited projects, all features.
+
+3. **Restrictions**:
+   - You may not redistribute the compiled binary
+   - You may not reverse engineer the software
+   - You may not use the software for commercial hosting services
+   - You may not remove or alter any proprietary notices
+
+4. **Liability**: The software is provided "as is", without warranty.
+
+For licensing inquiries: license@devstack.app
