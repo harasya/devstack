@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::process::Command;
 
 #[tauri::command]
@@ -35,13 +35,15 @@ pub fn restart_all() -> Result<String, String> {
     start_all()
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct DevstackStatus {
     pub vm_running: bool,
+    pub vm_ram_used: f64,
+    pub vm_ram_total: f64,
     pub services: Vec<ServiceInfo>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct ServiceInfo {
     pub name: String,
     pub running: bool,
@@ -54,21 +56,48 @@ pub fn get_status() -> Result<DevstackStatus, String> {
         .args(["machine", "info", "--format", "json"])
         .output();
 
-    let vm_running = match vm_check {
+    let (vm_running, vm_ram_used, vm_ram_total) = match vm_check {
         Ok(output) => {
             let out = String::from_utf8_lossy(&output.stdout);
-            out.contains("\"Running\": true")
+            let running = out.contains("\"Running\": true");
+            let used = out.find("\"MemoryUsed\": ")
+                .and_then(|i| out[i+14..].split(|c: char| !c.is_digit(10)).next())
+                .and_then(|s| s.parse::<f64>().ok())
+                .map(|b| b / 1024.0 / 1024.0 / 1024.0)
+                .unwrap_or(0.0);
+            let total = out.find("\"Memory\": ")
+                .and_then(|i| out[i+9..].split(|c: char| !c.is_digit(10)).next())
+                .and_then(|s| s.parse::<f64>().ok())
+                .map(|b| b / 1024.0 / 1024.0 / 1024.0)
+                .unwrap_or(4.0);
+            (running, used, total)
         }
-        Err(_) => false,
+        Err(_) => (false, 0.0, 4.0),
     };
 
-    let services = vec![
-        ServiceInfo { name: "Apache".into(), running: true, port: 8080 },
-        ServiceInfo { name: "MySQL".into(), running: true, port: 3307 },
+    // Try to get running containers from podman
+    let container_check = Command::new("podman")
+        .args(["ps", "--format", "json"])
+        .output();
+
+    let mut services = vec![
+        ServiceInfo { name: "Apache".into(), running: false, port: 8080 },
         ServiceInfo { name: "Nginx".into(), running: false, port: 8081 },
+        ServiceInfo { name: "MySQL".into(), running: false, port: 3307 },
+        ServiceInfo { name: "phpMyAdmin".into(), running: false, port: 8082 },
+        ServiceInfo { name: "Redis".into(), running: false, port: 6380 },
     ];
 
-    Ok(DevstackStatus { vm_running, services })
+    if let Ok(output) = container_check {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        for service in &mut services {
+            if stdout.contains(&service.name.to_lowercase()) {
+                service.running = true;
+            }
+        }
+    }
+
+    Ok(DevstackStatus { vm_running, vm_ram_used, vm_ram_total, services })
 }
 
 fn get_compose_path() -> String {

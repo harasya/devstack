@@ -7,6 +7,7 @@ import SettingsPage from "@/pages/SettingsPage";
 import LogsPage from "@/pages/LogsPage";
 import TerminalPanel from "@/components/Layout/TerminalPanel";
 import ConfirmDialog from "@/components/Common/ConfirmDialog";
+import ToastContainer from "@/components/Common/ToastContainer";
 
 export type Page = "dashboard" | "projects" | "settings" | "logs";
 
@@ -16,9 +17,20 @@ function App() {
   const confirm = useStore((s) => s.confirm);
   const closeConfirm = useStore((s) => s.closeConfirm);
   const runDoctor = useStore((s) => s.runDoctor);
+  const fetchServices = useStore((s) => s.fetchServices);
 
+  // Initial load
   useEffect(() => {
     runDoctor();
+    fetchServices();
+  }, []);
+
+  // Health check polling every 10s
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchServices();
+    }, 10000);
+    return () => clearInterval(interval);
   }, []);
 
   const renderPage = () => {
@@ -62,6 +74,7 @@ function App() {
           onCancel={closeConfirm}
         />
       )}
+      <ToastContainer />
     </div>
   );
 }

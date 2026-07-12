@@ -8,6 +8,7 @@ import type {
 } from "@/lib/types";
 import * as api from "@/lib/api";
 import { sendNotification } from "@/lib/api";
+import { toastSuccess, toastError } from "@/lib/toast";
 
 // Mock logs for demo — will be replaced by Tauri events
 const mockLogs: LogEntry[] = [
@@ -90,6 +91,9 @@ export const useStore = create<AppState>((set, get) => ({
           port: s.port,
           status: s.running ? "running" : "stopped",
         })),
+        vmRunning: status.vm_running,
+        vmRamUsed: status.vm_ram_used,
+        vmRamTotal: status.vm_ram_total,
       });
     } catch {
       // Fallback to mock
@@ -130,60 +134,41 @@ export const useStore = create<AppState>((set, get) => ({
         service: "core",
         message: "All services started",
       });
+      toastSuccess("All services started");
       sendNotification("Devstack", "All services started", "info");
     } catch (e) {
-      get().addLog({
-        timestamp: new Date().toLocaleTimeString(),
-        level: "error",
-        project: "System",
-        service: "core",
-        message: `Failed to start: ${e}`,
-      });
-      sendNotification("Devstack", `Failed to start: ${e}`, "error");
+      const msg = `Failed to start: ${e}`;
+      get().addLog({ timestamp: new Date().toLocaleTimeString(), level: "error", project: "System", service: "core", message: msg });
+      toastError("Failed to start services", String(e));
+      sendNotification("Devstack", msg, "error");
     }
     get().fetchServices();
   },
   stopAll: async () => {
     try {
       await api.stopAll();
-      get().addLog({
-        timestamp: new Date().toLocaleTimeString(),
-        level: "info",
-        project: "System",
-        service: "core",
-        message: "All services stopped",
-      });
+      get().addLog({ timestamp: new Date().toLocaleTimeString(), level: "info", project: "System", service: "core", message: "All services stopped" });
+      toastSuccess("All services stopped");
       sendNotification("Devstack", "All services stopped", "info");
     } catch (e) {
-      get().addLog({
-        timestamp: new Date().toLocaleTimeString(),
-        level: "error",
-        project: "System",
-        service: "core",
-        message: `Failed to stop: ${e}`,
-      });
-      sendNotification("Devstack", `Failed to stop: ${e}`, "error");
+      const msg = `Failed to stop: ${e}`;
+      get().addLog({ timestamp: new Date().toLocaleTimeString(), level: "error", project: "System", service: "core", message: msg });
+      toastError("Failed to stop services", String(e));
+      sendNotification("Devstack", msg, "error");
     }
     get().fetchServices();
   },
   restartAll: async () => {
     try {
       await api.restartAll();
-      get().addLog({
-        timestamp: new Date().toLocaleTimeString(),
-        level: "info",
-        project: "System",
-        service: "core",
-        message: "All services restarted",
-      });
+      get().addLog({ timestamp: new Date().toLocaleTimeString(), level: "info", project: "System", service: "core", message: "All services restarted" });
+      toastSuccess("All services restarted");
+      sendNotification("Devstack", "All services restarted", "info");
     } catch (e) {
-      get().addLog({
-        timestamp: new Date().toLocaleTimeString(),
-        level: "error",
-        project: "System",
-        service: "core",
-        message: `Failed to restart: ${e}`,
-      });
+      const msg = `Failed to restart: ${e}`;
+      get().addLog({ timestamp: new Date().toLocaleTimeString(), level: "error", project: "System", service: "core", message: msg });
+      toastError("Failed to restart services", String(e));
+      sendNotification("Devstack", msg, "error");
     }
     get().fetchServices();
   },
@@ -229,21 +214,11 @@ export const useStore = create<AppState>((set, get) => ({
     try {
       const project = await api.addProject(path, name);
       set((state) => ({ projects: [...state.projects, project] }));
-      get().addLog({
-        timestamp: new Date().toLocaleTimeString(),
-        level: "info",
-        project: name,
-        service: "core",
-        message: `Project '${name}' added from ${path}`,
-      });
+      get().addLog({ timestamp: new Date().toLocaleTimeString(), level: "info", project: name, service: "core", message: `Project '${name}' added from ${path}` });
+      toastSuccess(`Project '${name}' added`, path);
     } catch (e) {
-      get().addLog({
-        timestamp: new Date().toLocaleTimeString(),
-        level: "error",
-        project: "System",
-        service: "core",
-        message: `Failed to add project: ${e}`,
-      });
+      get().addLog({ timestamp: new Date().toLocaleTimeString(), level: "error", project: "System", service: "core", message: `Failed to add project: ${e}` });
+      toastError("Failed to add project", String(e));
     }
   },
   removeProject: async (id) => {
@@ -252,9 +227,9 @@ export const useStore = create<AppState>((set, get) => ({
       set((state) => ({
         projects: state.projects.filter((p) => p.id !== id),
       }));
+      toastSuccess("Project removed");
     } catch (e) {
-      get().addLog({
-        timestamp: new Date().toLocaleTimeString(),
+      get().addLog({ timestamp: new Date().toLocaleTimeString(),
         level: "error",
         project: "System",
         service: "core",

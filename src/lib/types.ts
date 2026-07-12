@@ -58,6 +58,8 @@ export interface LicenseInfo {
 
 export interface DevstackStatus {
   vm_running: boolean;
+  vm_ram_used: number;
+  vm_ram_total: number;
   services: ServiceInfo[];
 }
 
