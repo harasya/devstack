@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use std::process::Command;
 
 pub fn generate_compose_file(config_path: &str, output_path: &str) -> Result<(), String> {

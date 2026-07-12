@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use std::process::Command;
 
 pub fn is_dnsmasq_running() -> bool {

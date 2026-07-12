@@ -1,79 +1,58 @@
 # Devstack — TODO List
 
-## Fase 1 — Core CLI + Web UI (5-7 hari)
+## ✅ Completed
 
-### 1.1 Rust Backend
-- [ ] `main.rs` — Entry point Tauri
-- [ ] `commands/podman.rs` — start, stop, restart, status, stats
-- [ ] `commands/project.rs` — add, remove, list, detect, setup
-- [ ] `commands/port.rs` — check, assign, list, auto-fix
-- [ ] `commands/dns.rs` — setup, teardown, status
-- [ ] `commands/install.rs` — doctor, install, uninstall
-- [ ] `commands/license.rs` — validate, status
-- [ ] `services/podman.rs` — podman machine management
-- [ ] `services/compose.rs` — generate docker-compose.yml
-- [ ] `services/dnsmasq.rs` — DNS config management
-- [ ] `services/installer.rs` — dependency installation
-- [ ] `models/config.rs` — devstack.conf struct
-- [ ] `models/project.rs` — Project struct
-- [ ] `models/service.rs` — ServiceState, ContainerStats
-- [ ] `events.rs` — Tauri event definitions
+### Fase 1 — Core (docs + scaffold)
+- [x] Project scaffold (Tauri + React + Tailwind + Vite)
+- [x] Rust backend: commands (7 modules), services (4), models (3)
+- [x] React frontend: all pages (Dashboard, Projects, Settings, Logs)
+- [x] Bash scripts (doctor, install, compose)
+- [x] LICENSE file (Proprietary)
+- [x] All 9 docs (PLAN, ARCHITECTURE, UI, INSTALL, USAGE, EXAMPLES, MONETIZATION, TODO, API)
+- [x] Git initialized with initial commit
 
-### 1.2 React Frontend
-- [ ] Project scaffold (Vite + React + Tailwind)
-- [ ] Layout — Sidebar, TopBar, MainContent
-- [ ] Dashboard — ServiceGrid, ServiceCard, QuickActions, MiniLog
-- [ ] Projects — ProjectCard, AddProjectModal
-- [ ] Settings — General, Ports, Proxy, PHP, DNS, Resources, License, Advanced
-- [ ] Logs — LogViewer, LogFilter, LogDetail
-- [ ] ConfirmDialog (reusable)
-- [ ] Zustand store untuk state management
-- [ ] Dark/light mode (ikuti sistem)
+### Fase 2 — Desktop App
+- [x] macOS .icns + Windows .ico icons (16px → 1024px)
+- [x] System tray icon + menu bar (Open / Start / Stop / Quit)
+- [x] macOS native notifications (osascript)
+- [x] GitHub Actions CI (macOS ARM+Intel, Linux, Windows)
+- [x] Homebrew cask formula (.homebrew-tap/devstack.rb)
 
-### 1.3 Bash Scripts
-- [ ] `scripts/doctor.sh` — system scan
-- [ ] `scripts/install.sh` — silent install wizard
-- [ ] `scripts/compose.sh` — generate docker-compose.yml
-- [ ] `scripts/podman.sh` — podman machine helpers
+### Fase 3 — Polish
+- [x] Toast notification system (success, error, warning, info)
+- [x] Auto-dismiss toasts after 4s (8s for errors)
+- [x] VM health check polling every 10s
+- [x] Loading spinners for async operations
+- [x] Image pull progress component
+- [x] Error handling: all service actions wrapped in try/catch
+- [x] Confirm dialogs: Stop/Restart/Delete with "Don't show again" option
+- [x] Empty states: Dashboard (no services), Projects (no projects), Logs (no logs)
+- [x] VM status in sidebar (running/stopped, RAM used/total)
 
-### 1.4 Docker Compose
-- [ ] docker-compose.yml template (Traefik/Caddy, Apache, Nginx, PHP 8.1/8.2/8.3, MySQL, MariaDB, MongoDB, Redis, phpMyAdmin, Adminer, Mailpit)
-- [ ] PHP Dockerfile builder (custom extensions)
-- [ ] Network config (internal service discovery)
+## 📋 Backlog (v2)
 
-## Fase 2 — Desktop App (Tauri) (5-7 hari)
-
-- [ ] Tauri v2 integration
-- [ ] Native window config
-- [ ] System tray icon
-- [ ] macOS menu bar
-- [ ] Auto-update via Tauri updater
-- [ ] xterm.js terminal panel (Pro feature)
-- [ ] Resource monitor charts (Recharts)
-- [ ] Notifications (macOS native)
-- [ ] Keyboard shortcuts
-- [ ] Brew formula (cask)
-- [ ] GitHub Actions CI (build for macOS/Linux/Windows)
-
-## Fase 3 — Polish & Testing (3-5 hari)
-
-- [ ] Error handling (container crash, VM crash, port conflict)
-- [ ] Loading states & spinners
-- [ ] Image pull progress bar
-- [ ] Recovery (restart policy + VM health check)
-- [ ] Performance optimization
-- [ ] Testing on macOS (Intel + ARM)
-- [ ] Testing on Linux (Ubuntu)
-- [ ] Testing on Windows (WSL2)
-- [ ] Documentation final review
-- [ ] Release v1.0.0
-
-## Backlog (v2)
-
+### Features
 - [ ] Project templates (Laravel, WordPress, Next.js, Nuxt)
 - [ ] HTTPS via mkcert
-- [ ] Mutagen sync (file performance)
+- [ ] Mutagen sync (file performance for large projects)
 - [ ] Database management UI (create/delete DB, browse tables)
 - [ ] One-command deploy ke VPS
-- [ ] Realtime log streaming per project
+- [ ] Realtime log streaming per project (via Tauri events)
 - [ ] Team sharing (export project config)
+- [ ] Dark/light mode toggle (currently follows system)
+
+### Testing & Release
+- [ ] Test on macOS (Intel + ARM)
+- [ ] Test on Linux (Ubuntu 22.04+)
+- [ ] Test on Windows (WSL2)
+- [ ] Performance testing (10+ containers)
+- [ ] Release v1.0.0
+
+### Polish
+- [ ] Window state persistence (size, position)
+- [ ] Keyboard shortcuts (Cmd+R start, Cmd+T stop)
+- [ ] Drag & drop folder to add project
+- [ ] Auto-updater (Tauri updater + GitHub releases)
+- [ ] Resource monitor charts (Recharts)
+- [ ] Multi-tab terminal panel (Pro)
+- [ ] Custom PHP extension builder UI (Pro)
