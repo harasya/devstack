@@ -3,16 +3,13 @@ use std::process::Command;
 #[tauri::command]
 pub async fn setup_dns() -> Result<String, String> {
     if cfg!(target_os = "macos") {
-        // Configure dnsmasq for .test domains
-        let _config_cmd = Command::new("sh")
-            .args(["-c", "echo 'address=/.test/127.0.0.1' | sudo tee /usr/local/etc/dnsmasq.d/test.conf"])
-            .output()
-            .map_err(|e| format!("DNS config failed: {}", e))?;
+        crate::services::sudo::sudo_run(
+            "mkdir -p /usr/local/etc/dnsmasq.d 2>/dev/null; echo 'address=/.test/127.0.0.1' | sudo tee /usr/local/etc/dnsmasq.d/test.conf > /dev/null"
+        ).map_err(|e| format!("DNS config failed: {}", e))?;
 
-        let _resolver_cmd = Command::new("sh")
-            .args(["-c", "echo 'nameserver 127.0.0.1' | sudo tee /etc/resolver/test"])
-            .output()
-            .map_err(|e| format!("Resolver config failed: {}", e))?;
+        crate::services::sudo::sudo_run(
+            "mkdir -p /etc/resolver 2>/dev/null; echo 'nameserver 127.0.0.1' | sudo tee /etc/resolver/test > /dev/null"
+        ).map_err(|e| format!("Resolver config failed: {}", e))?;
 
         Command::new(crate::services::bins::resolve("brew"))
             .args(["services", "restart", "dnsmasq"])
@@ -44,14 +41,8 @@ pub async fn dns_status() -> Result<String, String> {
 #[tauri::command]
 pub async fn remove_dns() -> Result<String, String> {
     if cfg!(target_os = "macos") {
-        Command::new("sh")
-            .args(["-c", "sudo rm -f /usr/local/etc/dnsmasq.d/test.conf"])
-            .output()
-            .ok();
-        Command::new("sh")
-            .args(["-c", "sudo rm -f /etc/resolver/test"])
-            .output()
-            .ok();
+        let _ = crate::services::sudo::sudo_run("sudo rm -f /usr/local/etc/dnsmasq.d/test.conf");
+        let _ = crate::services::sudo::sudo_run("sudo rm -f /etc/resolver/test");
         Command::new(crate::services::bins::resolve("brew"))
             .args(["services", "restart", "dnsmasq"])
             .output()

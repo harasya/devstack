@@ -221,53 +221,25 @@ fn handle_connection(mut client: TcpStream, table: RoutingTable) {
     let _ = t2.join();
 }
 
-// --- /etc/hosts management via osascript (macOS) ---
+// --- /etc/hosts management via sudo (macOS) ---
 
 const HOSTS_MARKER: &str = "# devstack";
 
 pub fn add_hosts_entry(domain: &str) -> Result<(), String> {
     let marker_line = format!("127.0.0.1 {} {}", domain, HOSTS_MARKER);
-    let script = format!(
-        r#"do shell script "grep -qF '{}' /etc/hosts || echo '{}' >> /etc/hosts" with administrator privileges"#,
+    let cmd = format!(
+        "grep -qF '{}' /etc/hosts 2>/dev/null || echo '{}' | sudo tee -a /etc/hosts > /dev/null",
         marker_line, marker_line
     );
-
-    let output = std::process::Command::new("osascript")
-        .args(["-e", &script])
-        .output()
-        .map_err(|e| format!("Failed to run osascript: {}", e))?;
-
-    if output.status.success() {
-        Ok(())
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        if stderr.contains("User canceled") || stderr.contains("-128") {
-            Err("User cancelled admin password prompt".to_string())
-        } else {
-            Err(format!("Failed to add hosts entry: {}", stderr))
-        }
-    }
+    crate::services::sudo::sudo_run(&cmd).map(|_| ())
 }
 
 pub fn remove_hosts_entry(domain: &str) -> Result<(), String> {
-    let script = format!(
-        r#"do shell script "sed -i '' '/{}.*{}/d' /etc/hosts" with administrator privileges"#,
+    let cmd = format!(
+        "sudo sed -i '' '/{}.*{}/d' /etc/hosts",
         domain, HOSTS_MARKER
     );
-
-    let output = std::process::Command::new("osascript")
-        .args(["-e", &script])
-        .output()
-        .map_err(|e| format!("Failed to run osascript: {}", e))?;
-
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err(format!(
-            "Failed to remove hosts entry: {}",
-            String::from_utf8_lossy(&output.stderr)
-        ))
-    }
+    crate::services::sudo::sudo_run(&cmd).map(|_| ())
 }
 
 #[allow(dead_code)]

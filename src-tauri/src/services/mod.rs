@@ -5,6 +5,7 @@ pub mod installer;
 pub mod logs;
 pub mod project;
 pub mod proxy;
+pub mod sudo;
 
 pub mod bins {
     /// Resolve a binary to an absolute path. GUI apps get a minimal PATH from

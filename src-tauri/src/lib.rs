@@ -85,6 +85,17 @@ pub fn run() {
                 })
                 .build(app)?;
 
+            // Establish sudo session (prompts once, caches for ~5 min)
+            let _ = crate::services::sudo::validate_session();
+
+            // Restore PF port-80 rules if previously enabled
+            let settings = app.state::<SettingsState>();
+            if settings.0.lock().unwrap().port_80_enabled {
+                let _ = crate::services::sudo::sudo_run(
+                    "echo 'rdr pass on lo0 inet proto tcp from any to any port 80 -> 127.0.0.1 port 8080' | /sbin/pfctl -a devstack -f - 2>/dev/null; /sbin/pfctl -e 2>/dev/null"
+                );
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
