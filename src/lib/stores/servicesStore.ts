@@ -8,10 +8,11 @@ import { toastSuccess, toastError } from "@/lib/toast";
 interface ServicesState {
   services: ServiceState[];
   servicesLoading: boolean;
+  initialFetchDone: boolean;
   vmRunning: boolean;
   vmRamUsed: number;
   vmRamTotal: number;
-  fetchServices: () => Promise<void>;
+  fetchServices: (background?: boolean) => Promise<void>;
   startService: (name: string) => Promise<void>;
   stopService: (name: string) => Promise<void>;
   restartService: (name: string) => Promise<void>;
@@ -23,12 +24,13 @@ interface ServicesState {
 export const useServicesStore = create<ServicesState>((set, get) => ({
   services: [],
   servicesLoading: false,
+  initialFetchDone: false,
   vmRunning: false,
   vmRamUsed: 0,
   vmRamTotal: 0,
 
-  fetchServices: async () => {
-    set({ servicesLoading: true });
+  fetchServices: async (background = false) => {
+    if (!background) set({ servicesLoading: true });
     try {
       const status = await api.getStatus();
       set({
@@ -40,6 +42,7 @@ export const useServicesStore = create<ServicesState>((set, get) => ({
         vmRunning: status.vm_running,
         vmRamUsed: status.vm_ram_used,
         vmRamTotal: status.vm_ram_total,
+        initialFetchDone: true,
       });
     } catch {
       // Fallback to mock
@@ -98,7 +101,7 @@ export const useServicesStore = create<ServicesState>((set, get) => ({
       toastError("Failed to start services", String(e));
       sendNotification("Devstack", msg, "error");
     }
-    get().fetchServices();
+    get().fetchServices(true);
   },
 
   stopAll: async () => {
@@ -113,7 +116,7 @@ export const useServicesStore = create<ServicesState>((set, get) => ({
       toastError("Failed to stop services", String(e));
       sendNotification("Devstack", msg, "error");
     }
-    get().fetchServices();
+    get().fetchServices(true);
   },
 
   restartAll: async () => {
@@ -128,6 +131,6 @@ export const useServicesStore = create<ServicesState>((set, get) => ({
       toastError("Failed to restart services", String(e));
       sendNotification("Devstack", msg, "error");
     }
-    get().fetchServices();
+    get().fetchServices(true);
   },
 }));

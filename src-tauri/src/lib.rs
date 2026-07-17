@@ -92,8 +92,9 @@ pub fn run() {
             let settings = app.state::<SettingsState>();
             if settings.0.lock().unwrap().port_80_enabled {
                 let _ = crate::services::sudo::sudo_run(
-                    "echo 'rdr pass on lo0 inet proto tcp from any to any port 80 -> 127.0.0.1 port 8080' | /sbin/pfctl -a devstack -f - 2>/dev/null; /sbin/pfctl -e 2>/dev/null"
+                    "echo 'rdr pass on lo0 inet proto tcp from any to any port 80 -> 127.0.0.1 port 8080' | sudo /sbin/pfctl -a devstack -f -"
                 );
+                let _ = crate::services::sudo::sudo_run("sudo /sbin/pfctl -e");
             }
 
             Ok(())

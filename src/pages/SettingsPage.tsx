@@ -28,6 +28,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function SettingsPage() {
   const doctorReport = useSystemStore((s) => s.doctorReport);
   const [dnsStatus, setDnsStatus] = useState("");
+  const [portValues, setPortValues] = useState<Record<string, string>>({});
   const [licenseInfo, setLicenseInfo] = useState("");
   const [updateInfo, setUpdateInfo] = useState<string | null>(null);
   const [updateLoading, setUpdateLoading] = useState(false);
@@ -126,7 +127,7 @@ export default function SettingsPage() {
             ? "Access projects via http://&lt;domain&gt;.test:80/ (no port suffix needed)"
             : "Access projects via http://&lt;domain&gt;.test:8080/"}
         </div>
-        {[
+        {([
           ["Apache", "8080"],
           ["Nginx", "8081"],
           ["MySQL", "3307"],
@@ -136,22 +137,37 @@ export default function SettingsPage() {
           ["phpMyAdmin", "8082"],
           ["Mailpit UI", "8025"],
           ["Mailpit SMTP", "1025"],
-        ].map(([service, port]) => (
-          <SettingRow key={service} label={service}>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                defaultValue={port}
-                className="input w-20 text-center text-xs"
-              />
-              {doctorReport?.port_conflicts?.includes(parseInt(port)) ? (
-                <span className="inline-flex items-center gap-1 text-[11px] text-error"><Icon name="circle" size={8} className="fill-current" /> Conflict</span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-[11px] text-success"><Icon name="circle" size={8} className="fill-current" /> Free</span>
-              )}
-            </div>
-          </SettingRow>
-        ))}
+        ] as [string, string][]).map(([service, port]) => {
+          const currentVal = portValues[service] ?? port;
+          const portNum = parseInt(currentVal);
+          const hasConflict = doctorReport?.port_conflicts?.includes(portNum) || (currentVal !== port && !/^\d+$/.test(currentVal));
+          return (
+            <SettingRow key={service} label={service}>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={currentVal}
+                  onChange={async (e) => {
+                    const val = e.target.value;
+                    setPortValues((prev) => ({ ...prev, [service]: val }));
+                    const num = parseInt(val);
+                    if (!isNaN(num) && val === String(num) && num > 0 && num < 65536) {
+                      try {
+                        await api.setPort(service, num);
+                      } catch { /* ignore */ }
+                    }
+                  }}
+                  className="input w-20 text-center text-xs"
+                />
+                {hasConflict ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-error"><Icon name="circle" size={8} className="fill-current" /> Invalid</span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-success"><Icon name="circle" size={8} className="fill-current" /> Free</span>
+                )}
+              </div>
+            </SettingRow>
+          );
+        })}
         <div className="mt-2 flex gap-2">
           <button
             onClick={async () => {

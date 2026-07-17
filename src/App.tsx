@@ -73,10 +73,10 @@ function App() {
     }
   }, [doctorReport]);
 
-  // Health check polling every 10s
+  // Health check polling every 10s (background — no loading flash)
   useEffect(() => {
     const interval = setInterval(() => {
-      fetchServices();
+      fetchServices(true);
     }, 10000);
     return () => clearInterval(interval);
   }, []);

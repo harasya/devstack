@@ -49,13 +49,15 @@ pub fn get_port_80_enabled(state: State<SettingsState>) -> bool {
 #[tauri::command]
 pub async fn toggle_port_80(state: State<'_, SettingsState>, enable: bool) -> Result<String, String> {
     let result = if enable {
+        // Load rules into anchor, then try to enable pf (ignore failure if already enabled)
         crate::services::sudo::sudo_run(
-            "echo 'rdr pass on lo0 inet proto tcp from any to any port 80 -> 127.0.0.1 port 8080' | /sbin/pfctl -a devstack -f - 2>/dev/null; /sbin/pfctl -e 2>/dev/null"
-        )
+            "echo 'rdr pass on lo0 inet proto tcp from any to any port 80 -> 127.0.0.1 port 8080' | sudo /sbin/pfctl -a devstack -f -"
+        )?;
+        let _ = crate::services::sudo::sudo_run("sudo /sbin/pfctl -e");
+        Ok(())
     } else {
-        crate::services::sudo::sudo_run("/sbin/pfctl -a devstack -F all 2>/dev/null")
+        crate::services::sudo::sudo_run("sudo /sbin/pfctl -a devstack -F all").map(|_| ())
     };
-
     match result {
         Ok(_) => {
             let mut settings = state.0.lock().unwrap();

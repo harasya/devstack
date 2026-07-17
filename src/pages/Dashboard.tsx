@@ -14,10 +14,11 @@ export default function Dashboard() {
   const vmRamUsed = useServicesStore((s) => s.vmRamUsed);
   const vmRamTotal = useServicesStore((s) => s.vmRamTotal);
   const servicesLoading = useServicesStore((s) => s.servicesLoading);
+  const initialFetchDone = useServicesStore((s) => s.initialFetchDone);
 
   const runningCount = services.filter((s) => s.status === "running").length;
 
-  if (servicesLoading) {
+  if (!initialFetchDone && servicesLoading) {
     return (
       <div className="loading-state">Loading services...</div>
     );
