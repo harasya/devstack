@@ -29,30 +29,29 @@
 - [x] Empty states: Dashboard (no services), Projects (no projects), Logs (no logs)
 - [x] VM status in sidebar (running/stopped, RAM used/total)
 
-## 📋 Backlog (v2)
+### Fase 4 — v2 Features
+- [x] Dark/light mode toggle (manual Light/Dark/System)
+- [x] Keyboard shortcuts (Cmd+1-6 nav, Cmd+, Settings, Cmd+J terminal)
+- [x] Database management UI (servers, databases, query runner)
+- [x] Project templates (Laravel, WordPress, Next.js)
+- [x] HTTPS via mkcert (per-project toggle)
+- [x] Mutagen sync (high-perf file sync for large projects)
+- [x] One-command deploy ke VPS (SSH + rsync + docker-compose)
+- [x] Realtime log streaming (Tauri events, pause/resume, auto-scroll)
+- [x] Team sharing (export/import project config, clipboard share)
+- [x] Window state persistence (size, position, last page)
+- [x] Drag & drop folder to add project
+- [x] Auto-updater (Tauri updater plugin + GitHub Releases)
+- [x] Resource monitor charts (Recharts: CPU, RAM, Disk)
+- [x] Multi-tab terminal panel (Pro)
+- [x] Custom PHP extension builder UI (Pro)
+
+## 📋 Backlog (v3)
 
 ### Features
-- [ ] Project templates (Laravel, WordPress, Next.js, Nuxt)
-- [ ] HTTPS via mkcert
-- [ ] Mutagen sync (file performance for large projects)
-- [ ] Database management UI (create/delete DB, browse tables)
-- [ ] One-command deploy ke VPS
-- [ ] Realtime log streaming per project (via Tauri events)
-- [ ] Team sharing (export project config)
-- [ ] Dark/light mode toggle (currently follows system)
-
-### Testing & Release
-- [ ] Test on macOS (Intel + ARM)
-- [ ] Test on Linux (Ubuntu 22.04+)
-- [ ] Test on Windows (WSL2)
 - [ ] Performance testing (10+ containers)
-- [ ] Release v1.0.0
-
-### Polish
-- [ ] Window state persistence (size, position)
-- [ ] Keyboard shortcuts (Cmd+R start, Cmd+T stop)
-- [ ] Drag & drop folder to add project
-- [ ] Auto-updater (Tauri updater + GitHub releases)
-- [ ] Resource monitor charts (Recharts)
-- [ ] Multi-tab terminal panel (Pro)
-- [ ] Custom PHP extension builder UI (Pro)
+- [ ] Cross-platform testing workflow
+- [ ] App Store / notarization (macOS)
+- [ ] Team collaboration (shared projects via API)
+- [ ] Plugin system (community extensions)
+- [ ] VSCode extension integration

@@ -1,46 +1,45 @@
-import { useStore } from "@/lib/store";
+import { useServicesStore } from "@/lib/stores/servicesStore";
+import { useProjectsStore } from "@/lib/stores/projectsStore";
+import { useLogsStore } from "@/lib/stores/logsStore";
 import ServiceCard from "@/components/Dashboard/ServiceCard";
+import Icon from "@/components/Common/Icon";
+import ResourceChart from "@/components/Dashboard/ResourceChart";
+import { openUrl } from "@/lib/open-url";
 
 export default function Dashboard() {
-  const services = useStore((s) => s.services);
-  const projects = useStore((s) => s.projects);
-  const logs = useStore((s) => s.logs);
-  const vmRunning = useStore((s) => s.vmRunning);
-  const vmRamUsed = useStore((s) => s.vmRamUsed);
-  const vmRamTotal = useStore((s) => s.vmRamTotal);
-  const servicesLoading = useStore((s) => s.servicesLoading);
+  const services = useServicesStore((s) => s.services);
+  const projects = useProjectsStore((s) => s.projects);
+  const logs = useLogsStore((s) => s.logs);
+  const vmRunning = useServicesStore((s) => s.vmRunning);
+  const vmRamUsed = useServicesStore((s) => s.vmRamUsed);
+  const vmRamTotal = useServicesStore((s) => s.vmRamTotal);
+  const servicesLoading = useServicesStore((s) => s.servicesLoading);
 
   const runningCount = services.filter((s) => s.status === "running").length;
 
   if (servicesLoading) {
     return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "60vh", color: "var(--color-text-secondary)", fontSize: "14px" }}>
-        Loading services...
-      </div>
+      <div className="loading-state">Loading services...</div>
     );
   }
 
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "24px" }}>
+      <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 style={{ fontSize: "20px", fontWeight: 700, margin: 0 }}>Dashboard</h1>
-          <p style={{ fontSize: "13px", color: "var(--color-text-secondary)", margin: "4px 0 0" }}>
-            {vmRunning ? "●" : "○"} VM {vmRunning ? "Running" : "Stopped"} | {projects.length} projects | {runningCount}/{services.length} services | RAM {vmRamUsed}/{vmRamTotal}GB
+          <h1 className="page-title">Dashboard</h1>
+          <p className="page-subtitle flex items-center gap-1.5">
+            <span className={vmRunning ? "text-success" : "text-text-secondary"}>
+              <Icon name="circle" size={8} className={vmRunning ? "fill-current" : ""} />
+            </span>
+            VM {vmRunning ? "Running" : "Stopped"} · {projects.length} projects · {runningCount}/{services.length} services · RAM {vmRamUsed}/{vmRamTotal}GB
           </p>
         </div>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-          gap: "12px",
-          marginBottom: "24px",
-        }}
-      >
+      <div className="mb-6 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
         {services.length === 0 ? (
-          <div style={{ gridColumn: "1/-1", textAlign: "center", padding: "48px", color: "var(--color-text-secondary)", fontSize: "14px" }}>
+          <div className="empty-state col-span-full">
             No services found. Click "Install" in Settings to get started.
           </div>
         ) : (
@@ -50,79 +49,51 @@ export default function Dashboard() {
         )}
       </div>
 
-      <div
-        style={{
-          border: "1px solid var(--color-border)",
-          borderRadius: "10px",
-          padding: "16px",
-          backgroundColor: "var(--color-card)",
-          marginBottom: "16px",
-        }}
-      >
-        <div style={{ fontWeight: 600, fontSize: "14px", marginBottom: "12px" }}>● Quick Actions</div>
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+      <div className="mb-4">
+        <ResourceChart />
+      </div>
+
+      <div className="card mb-4 p-4">
+        <div className="section-title mb-3 flex items-center gap-1"><Icon name="circle" size={8} className="fill-current" /> Quick Actions</div>
+        <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => window.open("http://localhost:8082", "_blank")}
-            style={{
-              padding: "8px 16px",
-              borderRadius: "8px",
-              border: "1px solid var(--color-border)",
-              background: "transparent",
-              cursor: "pointer",
-              fontSize: "13px",
-              color: "var(--color-text)",
-            }}
+            onClick={() => openUrl("http://localhost:8082")}
+            className="btn"
           >
             Open phpMyAdmin
           </button>
           <button
-            onClick={() => window.open("http://localhost:8025", "_blank")}
-            style={{
-              padding: "8px 16px",
-              borderRadius: "8px",
-              border: "1px solid var(--color-border)",
-              background: "transparent",
-              cursor: "pointer",
-              fontSize: "13px",
-              color: "var(--color-text)",
-            }}
+            onClick={() => openUrl("http://localhost:8025")}
+            className="btn"
           >
             Open Mailpit
           </button>
         </div>
       </div>
 
-      <div
-        style={{
-          border: "1px solid var(--color-border)",
-          borderRadius: "10px",
-          padding: "16px",
-          backgroundColor: "var(--color-card)",
-        }}
-      >
-        <div style={{ fontWeight: 600, fontSize: "14px", marginBottom: "8px" }}>▼ Recent Logs</div>
+      <div className="card p-4">
+        <div className="section-title mb-2">▼ Recent Logs</div>
         {logs.length === 0 ? (
-          <div style={{ fontSize: "12px", color: "var(--color-text-secondary)", padding: "12px 0", textAlign: "center" }}>
+          <div className="py-3 text-center text-xs text-text-secondary">
             No logs yet.
           </div>
         ) : (
           logs.slice(-5).map((log, i) => (
             <div
               key={i}
-              style={{
-                fontSize: "12px",
-                color: "var(--color-text-secondary)",
-                padding: "2px 0",
-                fontFamily: "monospace",
-                display: "flex",
-                gap: "6px",
-              }}
+              className="flex gap-1.5 py-0.5 font-mono text-xs text-text-secondary"
             >
-              <span style={{ color: "#9ca3af", width: "50px", flexShrink: 0 }}>{log.timestamp}</span>
-              <span style={{ width: "18px", flexShrink: 0 }}>
-                {log.level === "error" ? "❌" : log.level === "warn" ? "⚠" : "✅"}
+              <span className="w-[50px] shrink-0 text-text-secondary/70">{log.timestamp}</span>
+              <span className="w-[18px] shrink-0">
+                <Icon name={log.level === "error" ? "xCircle" : log.level === "warn" ? "alertTriangle" : "checkCircle"} size={14} className={log.level === "error" ? "text-error" : log.level === "warn" ? "text-warning" : "text-success"} />
               </span>
-              <span style={{ color: log.level === "error" ? "var(--color-error)" : log.level === "warn" ? "var(--color-warning)" : "var(--color-text-secondary)" }}>
+              <span className={
+                log.level === "error"
+                  ? "text-error"
+                  : log.level === "warn"
+                    ? "text-warning"
+                    : "text-text-secondary"
+              }>
                 {log.message}
               </span>
             </div>

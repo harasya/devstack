@@ -1,14 +1,71 @@
-import { useState } from "react";
-import { useStore } from "@/lib/store";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { useProjectsStore } from "@/lib/stores/projectsStore";
+import { useConfirmStore } from "@/lib/stores/confirmStore";
+import Icon from "@/components/Common/Icon";
 import AddProjectModal from "@/components/Projects/AddProjectModal";
 import ProjectCard from "@/components/Projects/ProjectCard";
 
-export default function ProjectsPage() {
+interface ProjectsPageProps {
+  onProjectClick: (projectId: string) => void;
+}
+
+export default function ProjectsPage({ onProjectClick }: ProjectsPageProps) {
   const [showAddModal, setShowAddModal] = useState(false);
-  const projects = useStore((s) => s.projects);
-  const projectsLoading = useStore((s) => s.projectsLoading);
-  const removeProject = useStore((s) => s.removeProject);
-  const showConfirm = useStore((s) => s.showConfirm);
+  const [dragging, setDragging] = useState(false);
+  const projects = useProjectsStore((s) => s.projects);
+  const projectsLoading = useProjectsStore((s) => s.projectsLoading);
+  const addProject = useProjectsStore((s) => s.addProject);
+  const removeProject = useProjectsStore((s) => s.removeProject);
+  const showConfirm = useConfirmStore((s) => s.showConfirm);
+  const dragCounter = useRef(0);
+
+  useEffect(() => {
+    const handleDragEnter = (e: DragEvent) => {
+      e.preventDefault();
+      dragCounter.current++;
+      if (e.dataTransfer?.types.includes("Files")) {
+        setDragging(true);
+      }
+    };
+    const handleDragLeave = (e: DragEvent) => {
+      e.preventDefault();
+      dragCounter.current--;
+      if (dragCounter.current === 0) {
+        setDragging(false);
+      }
+    };
+    const handleDragOver = (e: DragEvent) => {
+      e.preventDefault();
+    };
+
+    document.addEventListener("dragenter", handleDragEnter);
+    document.addEventListener("dragleave", handleDragLeave);
+    document.addEventListener("dragover", handleDragOver);
+
+    return () => {
+      document.removeEventListener("dragenter", handleDragEnter);
+      document.removeEventListener("dragleave", handleDragLeave);
+      document.removeEventListener("dragover", handleDragOver);
+    };
+  }, []);
+
+  const handleDrop = useCallback(async (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    dragCounter.current = 0;
+
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+
+    const folderPath = (file as any).path || file.name;
+    const folderName = folderPath.split("/").pop() || "unnamed";
+
+    try {
+      await addProject(folderPath, folderName);
+    } catch (e) {
+      alert(`Failed to add project: ${e}`);
+    }
+  }, [addProject]);
 
   const handleRemove = (id: string, name: string) => {
     showConfirm(
@@ -20,60 +77,62 @@ export default function ProjectsPage() {
 
   if (projectsLoading) {
     return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "60vh", color: "var(--color-text-secondary)", fontSize: "14px" }}>
-        Loading projects...
-      </div>
+      <div className="loading-state">Loading projects...</div>
     );
   }
 
   return (
-    <div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "24px" }}>
-        <h1 style={{ fontSize: "20px", fontWeight: 700, margin: 0 }}>
+    <div
+      className="relative min-h-[60vh] w-full"
+      onDrop={handleDrop}
+      onDragOver={(e) => e.preventDefault()}
+    >
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="page-title">
           Projects
-          <span style={{ fontSize: "14px", fontWeight: 400, color: "var(--color-text-secondary)", marginLeft: "8px" }}>
+          <span className="ml-2 text-sm font-normal text-text-secondary">
             ({projects.length})
           </span>
         </h1>
         <button
           onClick={() => setShowAddModal(true)}
-          style={{
-            padding: "8px 16px",
-            borderRadius: "8px",
-            border: "none",
-            backgroundColor: "var(--color-primary)",
-            color: "#fff",
-            cursor: "pointer",
-            fontSize: "13px",
-            fontWeight: 600,
-          }}
+          className="btn btn-primary px-4 py-2 text-[13px]"
         >
           + Add Project
         </button>
       </div>
 
       {projects.length === 0 ? (
-        <div
-          style={{
-            textAlign: "center",
-            padding: "64px 24px",
-            color: "var(--color-text-secondary)",
-            fontSize: "14px",
-          }}
-        >
-          <div style={{ fontSize: "32px", marginBottom: "12px" }}>📁</div>
-          <div style={{ fontWeight: 600, marginBottom: "4px" }}>No projects yet</div>
-          <div>Add a project to get started with your local development.</div>
+        <div className="empty-state py-16">
+          <Icon name="folder" size={32} />
+          <div className="mb-1 font-semibold text-text">No projects yet</div>
+          <div>Add a project or drag a folder here to get started.</div>
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+        <div className="flex flex-col gap-3">
           {projects.map((project) => (
             <ProjectCard
               key={project.id}
               {...project}
+              onClick={() => onProjectClick(project.id)}
               onRemove={() => handleRemove(project.id, project.name)}
             />
           ))}
+        </div>
+      )}
+
+      {/* Drop zone overlay */}
+      {dragging && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-primary/10 backdrop-blur-sm">
+          <div className="rounded-2xl border-[3px] border-dashed border-primary bg-card px-16 py-12 text-center shadow-elevated">
+            <Icon name="folderOpen" size={48} />
+            <div className="mb-2 text-lg font-semibold text-text">
+              Drop folder to add project
+            </div>
+            <div className="text-[13px] text-text-secondary">
+              Release to add this folder as a Devstack project
+            </div>
+          </div>
         </div>
       )}
 

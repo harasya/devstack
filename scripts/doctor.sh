@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo '{"status":"checking","checks":[]}'
+# GUI apps get a minimal PATH from launchd — add Homebrew & common bins
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 # OS Detection
 OS="unknown"
@@ -18,8 +19,16 @@ FREE_DISK=0
 
 case "$OS" in
   macos)
-    TOTAL_RAM=$(sysctl -n hw.memsize 2>/dev/null | awk '{print $1/1024/1024/1024}')
-    FREE_RAM=$(vm_stat 2>/dev/null | awk '/free/ {gsub(/\./,""); print $3*4096/1024/1024/1024}')
+    TOTAL_RAM=$(sysctl -n hw.memsize 2>/dev/null | awk '{printf "%.1f", $1/1024/1024/1024}')
+    PAGE_SIZE=$(sysctl -n vm.pagesize 2>/dev/null || echo 4096)
+    FREE_RAM=$(vm_stat 2>/dev/null | awk -v ps="$PAGE_SIZE" '
+      /Pages free/        { f=$3 }
+      /Pages inactive/    { i=$3 }
+      /Pages speculative/ { s=$3 }
+      END {
+        gsub(/\./,"",f); gsub(/\./,"",i); gsub(/\./,"",s);
+        printf "%.1f", (f+i+s)*ps/1024/1024/1024
+      }')
     FREE_DISK=$(df -h ~ 2>/dev/null | awk 'NR==2 {print $4}')
     ;;
   linux)
@@ -38,12 +47,24 @@ for dep in $DEPS; do
   fi
 done
 
-# Check Podman machine
+# Podman version
+PODMAN_VERSION="null"
+if command -v podman &>/dev/null; then
+  PV=$(podman --version 2>/dev/null | awk '{print $3}')
+  if [ -n "$PV" ]; then
+    PODMAN_VERSION="\"$PV\""
+  fi
+fi
+
+# Check Podman machine (any machine, not just one named "devstack")
 PODMAN_MACHINE_STATUS="not_initialized"
 if command -v podman &>/dev/null; then
-  if podman machine info --format json 2>/dev/null | grep -q '"Running": true'; then
+  MACHINE_INFO=$(podman machine info --format json 2>/dev/null || echo "")
+  if echo "$MACHINE_INFO" | grep -q '"MachineState": "Running"'; then
     PODMAN_MACHINE_STATUS="running"
-  elif podman machine list 2>/dev/null | grep -q "devstack"; then
+  elif echo "$MACHINE_INFO" | grep -q '"NumberOfMachines": [1-9]'; then
+    PODMAN_MACHINE_STATUS="stopped"
+  elif podman machine list 2>/dev/null | tail -n +2 | grep -q .; then
     PODMAN_MACHINE_STATUS="stopped"
   fi
 fi
@@ -64,15 +85,24 @@ if command -v dnsmasq &>/dev/null; then
   DNSMASQ_INSTALLED=true
 fi
 
-# Check conflicting services
-CONFLICTING_SERVICES=""
-if [ "$OS" = "macos" ]; then
-  if pgrep -x "httpd" >/dev/null 2>&1; then
-    CONFLICTING_SERVICES="$CONFLICTING_SERVICES Apache"
-  fi
-fi
+# Build JSON arrays
+MISSING_DEPS_JSON="["
+first=1
+for dep in $MISSING_DEPS; do
+  if [ $first -eq 1 ]; then first=0; else MISSING_DEPS_JSON+=","; fi
+  MISSING_DEPS_JSON+="\"$dep\""
+done
+MISSING_DEPS_JSON+="]"
 
-# Output JSON
+PORT_CONFLICTS_JSON="["
+first=1
+for port in $PORT_CONFLICTS; do
+  if [ $first -eq 1 ]; then first=0; else PORT_CONFLICTS_JSON+=","; fi
+  PORT_CONFLICTS_JSON+="$port"
+done
+PORT_CONFLICTS_JSON+="]"
+
+# Output JSON (single object)
 cat <<EOF
 {
   "os": "$OS",
@@ -80,10 +110,10 @@ cat <<EOF
   "ram_total_gb": $TOTAL_RAM,
   "ram_free_gb": $FREE_RAM,
   "disk_free": "$FREE_DISK",
-  "missing_deps": "$MISSING_DEPS",
+  "podman_version": $PODMAN_VERSION,
   "podman_machine": "$PODMAN_MACHINE_STATUS",
-  "port_conflicts": "$PORT_CONFLICTS",
-  "dnsmasq_installed": $DNSMASQ_INSTALLED,
-  "conflicting_services": "$CONFLICTING_SERVICES"
+  "missing_deps": $MISSING_DEPS_JSON,
+  "port_conflicts": $PORT_CONFLICTS_JSON,
+  "dnsmasq_installed": $DNSMASQ_INSTALLED
 }
 EOF

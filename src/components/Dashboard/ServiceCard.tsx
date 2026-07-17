@@ -1,4 +1,6 @@
-import { useStore } from "@/lib/store";
+import { useServicesStore } from "@/lib/stores/servicesStore";
+import { useConfirmStore } from "@/lib/stores/confirmStore";
+import Icon from "@/components/Common/Icon";
 
 interface ServiceCardProps {
   name: string;
@@ -9,17 +11,10 @@ interface ServiceCardProps {
 }
 
 export default function ServiceCard({ name, port, status, cpu, memory }: ServiceCardProps) {
-  const startService = useStore((s) => s.startService);
-  const stopService = useStore((s) => s.stopService);
-  const restartService = useStore((s) => s.restartService);
-  const showConfirm = useStore((s) => s.showConfirm);
-
-  const statusColor =
-    status === "running"
-      ? "var(--color-success)"
-      : status === "error"
-      ? "var(--color-error)"
-      : "var(--color-text-secondary)";
+  const startService = useServicesStore((s) => s.startService);
+  const stopService = useServicesStore((s) => s.stopService);
+  const restartService = useServicesStore((s) => s.restartService);
+  const showConfirm = useConfirmStore((s) => s.showConfirm);
 
   const handleStop = () => {
     showConfirm(
@@ -39,80 +34,49 @@ export default function ServiceCard({ name, port, status, cpu, memory }: Service
 
   return (
     <div
-      style={{
-        border: status === "error" ? "1px solid var(--color-error)" : "1px solid var(--color-border)",
-        borderRadius: "10px",
-        padding: "16px",
-        backgroundColor: "var(--color-card)",
-      }}
+      className={`card card-interactive p-4 ${
+        status === "error" ? "border-error/50" : ""
+      }`}
     >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }}>
-        <span style={{ fontWeight: 600, fontSize: "14px" }}>{name}</span>
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-sm font-semibold">{name}</span>
         <span
-          style={{
-            color: statusColor,
-            fontSize: "12px",
-            fontWeight: 500,
-          }}
+          className={`badge ${
+            status === "running"
+              ? "badge-success"
+              : status === "error"
+                ? "badge-error"
+                : "badge-muted"
+          }`}
         >
-          {status === "running" ? "● ON" : status === "error" ? "● ERR" : "○ OFF"}
+          {status === "running" ? <><Icon name="circle" size={8} className="fill-current" /> ON</> : status === "error" ? <><Icon name="circle" size={8} className="fill-current" /> ERR</> : <><Icon name="circle" size={8} /> OFF</>}
         </span>
       </div>
-      <div style={{ fontSize: "24px", fontWeight: 700, color: "var(--color-text-secondary)", marginBottom: "8px" }}>
+      <div className="mb-2 text-2xl font-bold tracking-tight text-text-secondary">
         {port}
       </div>
       {(cpu || memory) && (
-        <div style={{ fontSize: "12px", color: "var(--color-text-secondary)", marginBottom: "8px" }}>
+        <div className="mb-2 text-xs text-text-secondary">
           {cpu && <div>CPU {cpu}</div>}
           {memory && <div>RAM {memory}</div>}
         </div>
       )}
-      <div style={{ display: "flex", gap: "4px" }}>
+      <div className="flex gap-1">
         {status === "stopped" && (
           <button
             onClick={() => startService(name)}
-            style={{
-              flex: 1,
-              padding: "4px 8px",
-              borderRadius: "6px",
-              border: "1px solid var(--color-border)",
-              background: "transparent",
-              cursor: "pointer",
-              fontSize: "12px",
-            }}
+            className="btn btn-success flex-1"
           >
-            ▶ Start
+            <Icon name="play" size={14} /> Start
           </button>
         )}
         {status === "running" && (
           <>
-            <button
-              onClick={handleStop}
-              style={{
-                flex: 1,
-                padding: "4px 8px",
-                borderRadius: "6px",
-                border: "1px solid var(--color-border)",
-                background: "transparent",
-                cursor: "pointer",
-                fontSize: "12px",
-              }}
-            >
-              ■ Stop
+            <button onClick={handleStop} className="btn flex-1">
+              <Icon name="square" size={14} /> Stop
             </button>
-            <button
-              onClick={handleRestart}
-              style={{
-                flex: 1,
-                padding: "4px 8px",
-                borderRadius: "6px",
-                border: "1px solid var(--color-border)",
-                background: "transparent",
-                cursor: "pointer",
-                fontSize: "12px",
-              }}
-            >
-              ⟳ Restart
+            <button onClick={handleRestart} className="btn flex-1">
+              <Icon name="refreshCw" size={14} /> Restart
             </button>
           </>
         )}

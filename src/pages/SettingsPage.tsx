@@ -1,91 +1,131 @@
 import { useEffect, useState } from "react";
-import { useStore } from "@/lib/store";
+import { useSystemStore } from "@/lib/stores/systemStore";
+import { useMutagenStore } from "@/lib/stores/mutagenStore";
+import { useThemeStore } from "@/lib/theme";
 import * as api from "@/lib/api";
+import { check } from "@tauri-apps/plugin-updater";
+import type { PhpExtension } from "@/lib/types";
+import Icon from "@/components/Common/Icon";
 
 function SettingRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        padding: "12px 0",
-        borderBottom: "1px solid var(--color-border)",
-        fontSize: "13px",
-      }}
-    >
-      <span style={{ fontWeight: 500 }}>{label}</span>
-      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>{children}</div>
+    <div className="flex items-center justify-between border-b border-border py-3 text-[13px]">
+      <span className="font-medium">{label}</span>
+      <div className="flex items-center gap-2">{children}</div>
     </div>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div
-      style={{
-        border: "1px solid var(--color-border)",
-        borderRadius: "10px",
-        padding: "16px",
-        backgroundColor: "var(--color-card)",
-        marginBottom: "16px",
-      }}
-    >
-      <div style={{ fontWeight: 600, fontSize: "14px", marginBottom: "12px" }}>▼ {title}</div>
+    <div className="card mb-4 p-4">
+      <div className="section-title mb-3">▼ {title}</div>
       {children}
     </div>
   );
 }
 
 export default function SettingsPage() {
-  const doctorReport = useStore((s) => s.doctorReport);
+  const doctorReport = useSystemStore((s) => s.doctorReport);
   const [dnsStatus, setDnsStatus] = useState("");
   const [licenseInfo, setLicenseInfo] = useState("");
+  const [updateInfo, setUpdateInfo] = useState<string | null>(null);
+  const [updateLoading, setUpdateLoading] = useState(false);
+  const theme = useThemeStore((s) => s.theme);
+  const setTheme = useThemeStore((s) => s.setTheme);
+  const mutagenStatus = useMutagenStore((s) => s.mutagenStatus);
+  const fetchMutagenStatus = useMutagenStore((s) => s.fetchMutagenStatus);
+  const mutagenInstall = useMutagenStore((s) => s.mutagenInstall);
+  const [phpExtensions, setPhpExtensions] = useState<PhpExtension[]>([]);
+  const [phpExtLoading, setPhpExtLoading] = useState(false);
+  const [port80Enabled, setPort80Enabled] = useState(false);
 
   useEffect(() => {
+    api.getPort80Enabled().then(setPort80Enabled).catch(() => {});
     api.dnsStatus().then(setDnsStatus).catch(() => setDnsStatus("Not configured"));
     api.licenseStatus().then((l) => setLicenseInfo(l.tier)).catch(() => setLicenseInfo("free"));
+    fetchMutagenStatus();
   }, []);
 
   return (
-    <div style={{ maxWidth: "700px" }}>
-      <h1 style={{ fontSize: "20px", fontWeight: 700, margin: "0 0 24px" }}>Settings</h1>
+    <div className="w-full">
+      <h1 className="page-title mb-6">Settings</h1>
 
       <Section title="System">
         <SettingRow label="OS">
-          <span style={{ fontSize: "13px", color: "var(--color-text-secondary)" }}>
+          <span className="text-[13px] text-text-secondary">
             {doctorReport?.os ?? "Unknown"} ({doctorReport?.arch ?? "?"})
           </span>
         </SettingRow>
         <SettingRow label="RAM">
-          <span style={{ fontSize: "13px", color: "var(--color-text-secondary)" }}>
+          <span className="text-[13px] text-text-secondary">
             {doctorReport?.ram_free_gb ?? "?"}GB free / {doctorReport?.ram_total_gb ?? "?"}GB total
           </span>
         </SettingRow>
         <SettingRow label="Disk (free)">
-          <span style={{ fontSize: "13px", color: "var(--color-text-secondary)" }}>
+          <span className="text-[13px] text-text-secondary">
             {doctorReport?.disk_free ?? "?"}
           </span>
         </SettingRow>
         <SettingRow label="Podman machine">
           <span
-            style={{
-              fontSize: "13px",
-              color: doctorReport?.podman_machine === "running" ? "var(--color-success)" : "var(--color-warning)",
-              fontWeight: 500,
-            }}
+            className={`text-[13px] font-medium ${
+              doctorReport?.podman_machine === "running" ? "text-success" : "text-warning"
+            }`}
           >
             {doctorReport?.podman_machine ?? "unknown"}
           </span>
         </SettingRow>
         <SettingRow label="Dependencies">
-          <span style={{ fontSize: "13px", color: doctorReport?.missing_deps?.length ? "var(--color-error)" : "var(--color-success)", fontWeight: 500 }}>
+          <span className={`text-[13px] font-medium ${doctorReport?.missing_deps?.length ? "text-error" : "text-success"}`}>
             {doctorReport?.missing_deps?.length ? `Missing: ${doctorReport.missing_deps}` : "All installed"}
           </span>
         </SettingRow>
       </Section>
 
+      <Section title="Appearance">
+        <SettingRow label="Theme">
+          <select
+            value={theme}
+            onChange={(e) => setTheme(e.target.value as "light" | "dark" | "system")}
+            className="select text-xs"
+          >
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </SettingRow>
+      </Section>
+
       <Section title="Ports">
+        <SettingRow label="Proxy Port (80 → 8080)">
+          <div className="flex items-center gap-2">
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={port80Enabled}
+                onChange={async (e) => {
+                  const enable = e.target.checked;
+                  try {
+                    await api.togglePort80(enable);
+                    setPort80Enabled(enable);
+                  } catch {
+                    setPort80Enabled(!enable);
+                  }
+                }}
+              />
+              <span className="toggle-track">
+                <span className="toggle-thumb" />
+              </span>
+            </label>
+            <span className="text-xs text-text-secondary">{port80Enabled ? "Active" : "Inactive"}</span>
+          </div>
+        </SettingRow>
+        <div className="mb-2 border-b border-border pb-2 text-xs text-text-secondary">
+          {port80Enabled
+            ? "Access projects via http://&lt;domain&gt;.test:80/ (no port suffix needed)"
+            : "Access projects via http://&lt;domain&gt;.test:8080/"}
+        </div>
         {[
           ["Apache", "8080"],
           ["Nginx", "8081"],
@@ -98,30 +138,21 @@ export default function SettingsPage() {
           ["Mailpit SMTP", "1025"],
         ].map(([service, port]) => (
           <SettingRow key={service} label={service}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <div className="flex items-center gap-2">
               <input
                 type="text"
                 defaultValue={port}
-                style={{
-                  padding: "6px 10px",
-                  borderRadius: "6px",
-                  border: "1px solid var(--color-border)",
-                  background: "transparent",
-                  color: "var(--color-text)",
-                  fontSize: "12px",
-                  width: "80px",
-                  textAlign: "center",
-                }}
+                className="input w-20 text-center text-xs"
               />
               {doctorReport?.port_conflicts?.includes(parseInt(port)) ? (
-                <span style={{ fontSize: "11px", color: "var(--color-error)" }}>● Conflict</span>
+                <span className="inline-flex items-center gap-1 text-[11px] text-error"><Icon name="circle" size={8} className="fill-current" /> Conflict</span>
               ) : (
-                <span style={{ fontSize: "11px", color: "var(--color-success)" }}>● Free</span>
+                <span className="inline-flex items-center gap-1 text-[11px] text-success"><Icon name="circle" size={8} className="fill-current" /> Free</span>
               )}
             </div>
           </SettingRow>
         ))}
-        <div style={{ marginTop: "8px", display: "flex", gap: "8px" }}>
+        <div className="mt-2 flex gap-2">
           <button
             onClick={async () => {
               try {
@@ -135,15 +166,7 @@ export default function SettingsPage() {
                 alert("Could not check ports.");
               }
             }}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "6px",
-              border: "1px solid var(--color-border)",
-              background: "transparent",
-              cursor: "pointer",
-              fontSize: "12px",
-              color: "var(--color-text)",
-            }}
+            className="btn"
           >
             Check Ports
           </button>
@@ -152,11 +175,11 @@ export default function SettingsPage() {
 
       <Section title="DNS">
         <SettingRow label="Status">
-          <span style={{ fontSize: "13px", color: dnsStatus.includes("running") ? "var(--color-success)" : "var(--color-text-secondary)" }}>
+          <span className={`text-[13px] ${dnsStatus.includes("running") ? "text-success" : "text-text-secondary"}`}>
             {dnsStatus}
           </span>
         </SettingRow>
-        <div style={{ display: "flex", gap: "8px", marginTop: "8px" }}>
+        <div className="mt-2 flex gap-2">
           <button
             onClick={async () => {
               try {
@@ -167,14 +190,7 @@ export default function SettingsPage() {
                 alert(`DNS setup failed: ${e}`);
               }
             }}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "6px",
-              border: "1px solid var(--color-border)",
-              background: "transparent",
-              cursor: "pointer",
-              fontSize: "12px",
-            }}
+            className="btn"
           >
             Setup DNS
           </button>
@@ -188,46 +204,211 @@ export default function SettingsPage() {
                 alert(`DNS removal failed: ${e}`);
               }
             }}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "6px",
-              border: "1px solid var(--color-border)",
-              background: "transparent",
-              cursor: "pointer",
-              fontSize: "12px",
-            }}
+            className="btn"
           >
             Remove DNS
           </button>
         </div>
       </Section>
 
+      <Section title="SSL / Certificates">
+        <SettingRow label="CA Certificate">
+          <div className="flex gap-1.5">
+            <button
+              onClick={async () => {
+                try {
+                  const result = await api.installCertCa();
+                  alert(result);
+                } catch (e) {
+                  alert(`Failed to install CA: ${e}`);
+                }
+              }}
+              className="btn"
+            >
+              Install CA
+            </button>
+          </div>
+        </SettingRow>
+        <SettingRow label="Auto HTTPS for projects">
+          <span className="text-xs text-text-secondary">
+            Toggle HTTPS per project from the Projects page
+          </span>
+        </SettingRow>
+      </Section>
+
+      <Section title="Mutagen Sync">
+        <SettingRow label="Status">
+          <span className={`inline-flex items-center gap-1 text-[13px] font-medium ${mutagenStatus?.installed ? "text-success" : "text-text-secondary"}`}>
+            {mutagenStatus?.installed ? <><Icon name="circle" size={8} className="fill-current" /> {mutagenStatus.version}</> : <><Icon name="circle" size={8} /> Not installed</>}
+          </span>
+        </SettingRow>
+        {mutagenStatus?.installed && (
+          <SettingRow label="Active sessions">
+            <span className="text-[13px] text-text-secondary">
+              {mutagenStatus.sessions.length > 0
+                ? `${mutagenStatus.sessions.length} session(s)`
+                : "No active sync sessions"}
+            </span>
+          </SettingRow>
+        )}
+        <div className="mt-2 flex gap-2">
+          {!mutagenStatus?.installed ? (
+            <button onClick={mutagenInstall} className="btn">
+              Install Mutagen
+            </button>
+          ) : (
+            <button onClick={fetchMutagenStatus} className="btn">
+              Refresh Status
+            </button>
+          )}
+        </div>
+        <div className="mt-2 py-2 text-xs text-text-secondary">
+          Mutagen provides high-performance file synchronization between macOS and the Podman VM.
+          Enable it per project from the Projects page for large codebases (Laravel, WordPress, etc.).
+        </div>
+      </Section>
+
+      <Section title="Updates">
+        <SettingRow label="Current version">
+          <span className="text-[13px] text-text-secondary">
+            v1.0.0
+          </span>
+        </SettingRow>
+        <div className="mt-2 flex gap-2">
+          <button
+            onClick={async () => {
+              setUpdateLoading(true);
+              setUpdateInfo(null);
+              try {
+                const update = await check();
+                if (update?.available) {
+                  setUpdateInfo(`Update v${update.version} available: ${update.body || "No release notes."}`);
+                  await update.downloadAndInstall();
+                } else {
+                  setUpdateInfo("You're up to date!");
+                }
+              } catch (e) {
+                setUpdateInfo(`Update check failed: ${e}`);
+              } finally {
+                setUpdateLoading(false);
+              }
+            }}
+            disabled={updateLoading}
+            className="btn"
+          >
+            {updateLoading ? "Checking..." : "Check for Updates"}
+          </button>
+        </div>
+        {updateInfo && (
+          <div
+            className={`mt-2 rounded-md px-3 py-2 text-xs ${
+              updateInfo.includes("up to date")
+                ? "bg-success/10 text-success"
+                : updateInfo.includes("failed")
+                  ? "bg-error/10 text-error"
+                  : "bg-primary/10 text-primary"
+            }`}
+          >
+            {updateInfo}
+          </div>
+        )}
+      </Section>
+
+      <Section title="PHP Extensions">
+        <div className="mb-3 flex gap-2">
+          <button
+            onClick={async () => {
+              setPhpExtLoading(true);
+              try {
+                const exts = await api.listPhpExtensions();
+                setPhpExtensions(exts);
+              } catch (e) {
+                alert(`Failed to load extensions: ${e}`);
+              } finally {
+                setPhpExtLoading(false);
+              }
+            }}
+            disabled={phpExtLoading}
+            className="btn"
+          >
+            {phpExtLoading ? "Loading..." : "Load Extensions"}
+          </button>
+          {phpExtensions.length > 0 && (
+            <button
+              onClick={async () => {
+                const enabled = phpExtensions.filter((e) => e.enabled).map((e) => e.name);
+                try {
+                  const result = await api.applyPhpExtensions(enabled);
+                  alert(result);
+                } catch (e) {
+                  alert(`Failed to apply extensions: ${e}`);
+                }
+              }}
+              className="btn btn-primary"
+            >
+              Apply Changes
+            </button>
+          )}
+        </div>
+        {phpExtensions.length > 0 ? (
+          <div className="flex max-h-[300px] flex-col gap-1 overflow-auto">
+            {phpExtensions.map((ext) => (
+              <div
+                key={ext.name}
+                className="flex items-center justify-between rounded-md border border-border px-2.5 py-1.5 text-xs"
+              >
+                <div>
+                  <span className="mr-1.5 font-medium">{ext.name}</span>
+                  <span className="text-[11px] text-text-secondary">{ext.description}</span>
+                  {ext.built_in ? null : (
+                    <span className="badge badge-warning ml-1.5 text-[10px]">
+                      EXT
+                    </span>
+                  )}
+                </div>
+                <label className="toggle">
+                  <input
+                    type="checkbox"
+                    checked={ext.enabled}
+                    onChange={async (e) => {
+                      const enabled = e.target.checked;
+                      setPhpExtensions((prev) =>
+                        prev.map((p) => (p.name === ext.name ? { ...p, enabled } : p)),
+                      );
+                      try {
+                        await api.togglePhpExtension(ext.name, enabled);
+                      } catch {}
+                    }}
+                  />
+                  <span className="toggle-track">
+                    <span className="toggle-thumb" />
+                  </span>
+                </label>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="py-3 text-xs text-text-secondary">
+            Click "Load Extensions" to see available PHP extensions.
+          </div>
+        )}
+      </Section>
+
       <Section title="License">
         <SettingRow label="Status">
           <span
-            style={{
-              fontSize: "13px",
-              color: licenseInfo === "pro" ? "var(--color-success)" : "var(--color-text-secondary)",
-              fontWeight: 500,
-            }}
+            className={`inline-flex items-center gap-1 text-[13px] font-medium ${
+              licenseInfo === "pro" ? "text-success" : "text-text-secondary"
+            }`}
           >
-            {licenseInfo === "pro" ? "● Pro" : "○ Free — 1 project limit"}
+            {licenseInfo === "pro" ? <><Icon name="circle" size={8} className="fill-current" /> Pro</> : <><Icon name="circle" size={8} /> Free — 1 project limit</>}
           </span>
         </SettingRow>
         <SettingRow label="License key">
           <input
             type="text"
             placeholder="DEVS-XXXX-XXXX-XXXX"
-            style={{
-              padding: "6px 10px",
-              borderRadius: "6px",
-              border: "1px solid var(--color-border)",
-              background: "transparent",
-              color: "var(--color-text)",
-              fontSize: "12px",
-              width: "200px",
-              fontFamily: "monospace",
-            }}
+            className="input w-[200px] font-mono text-xs"
           />
         </SettingRow>
         <button
@@ -242,15 +423,7 @@ export default function SettingsPage() {
               alert("Invalid license key.");
             }
           }}
-          style={{
-            marginTop: "8px",
-            padding: "6px 14px",
-            borderRadius: "6px",
-            border: "1px solid var(--color-border)",
-            background: "transparent",
-            cursor: "pointer",
-            fontSize: "12px",
-          }}
+          className="btn mt-2"
         >
           Activate
         </button>
@@ -269,15 +442,7 @@ export default function SettingsPage() {
               }
             }
           }}
-          style={{
-            padding: "10px 20px",
-            borderRadius: "8px",
-            border: "1px solid var(--color-error)",
-            background: "transparent",
-            color: "var(--color-error)",
-            cursor: "pointer",
-            fontSize: "13px",
-          }}
+          className="btn btn-danger px-5 py-2.5 text-[13px]"
         >
           Uninstall Devstack
         </button>

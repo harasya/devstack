@@ -5,13 +5,13 @@ interface SpinnerProps {
 
 export default function Spinner({ size = 24, color = "var(--color-primary)" }: SpinnerProps) {
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "8px" }}>
+    <div className="flex items-center justify-center p-2">
       <svg
         width={size}
         height={size}
         viewBox="0 0 24 24"
         fill="none"
-        style={{ animation: "spin 0.8s linear infinite" }}
+        className="animate-spin [animation-duration:0.8s]"
       >
         <circle
           cx="12"
@@ -21,7 +21,7 @@ export default function Spinner({ size = 24, color = "var(--color-primary)" }: S
           strokeWidth="3"
           strokeLinecap="round"
           strokeDasharray="31.4 31.4"
-          style={{ opacity: 0.2 }}
+          opacity={0.2}
         />
         <circle
           cx="12"
@@ -34,12 +34,6 @@ export default function Spinner({ size = 24, color = "var(--color-primary)" }: S
           strokeDashoffset="15"
         />
       </svg>
-      <style>{`
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
     </div>
   );
 }

@@ -1,0 +1,4 @@
+#!/bin/sh
+# sudo wrapper — forces askpass so GUI password dialog is used
+# when no TTY is available (Devstack app context).
+exec /usr/bin/sudo -A "$@"

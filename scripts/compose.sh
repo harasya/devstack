@@ -10,7 +10,7 @@ PROJECTS_DIR="${DEVSTACK_PROJECTS_DIR:-$HOME/Devstack/projects}"
 DATA_DIR="${DEVSTACK_DATA_DIR:-$HOME/Devstack/data}"
 
 # Port configuration with defaults
-APACHE_PORT="${APACHE_PORT:-8080}"
+APACHE_PORT="${APACHE_PORT:-8085}"
 NGINX_PORT="${NGINX_PORT:-8081}"
 MYSQL_PORT="${MYSQL_PORT:-3307}"
 MARIADB_PORT="${MARIADB_PORT:-3308}"
@@ -30,8 +30,10 @@ version: "3.8"
 services:
 COMPOSEEOF
 
-# Traefik (default proxy)
-if [ "$PROXY" = "traefik" ]; then
+# Traefik (default proxy) — disabled: the Devstack app's built-in Rust proxy
+# handles .test routing on port 80/8080. Traefik would conflict on port 80 and
+# requires /var/run/docker.sock which doesn't exist on macOS Podman.
+if [ "$PROXY" = "traefik-legacy" ]; then
   cat >> "$OUTPUT" <<TRAEFIK
   traefik:
     image: traefik:latest
@@ -55,9 +57,9 @@ for version in $PHP_VERSIONS; do
     image: php:${version}-apache
     container_name: devstack-php-${version}-apache
     ports:
-      - "\${APACHE_PORT:-8080}:80"
+      - "${APACHE_PORT}:80"
     volumes:
-      - \${DEVSTACK_PROJECTS_DIR:-./projects}:/var/www
+      - ${PROJECTS_DIR}:/var/www
     environment:
       - APACHE_DOCUMENT_ROOT=/var/www
     restart: unless-stopped
@@ -70,9 +72,9 @@ cat >> "$OUTPUT" <<MYSQL
     image: mysql:8.4
     container_name: devstack-mysql
     ports:
-      - "\${MYSQL_PORT:-3307}:3306"
+      - "${MYSQL_PORT}:3306"
     volumes:
-      - \${DEVSTACK_DATA_DIR:-./data}/mysql:/var/lib/mysql
+      - ${DATA_DIR}/mysql:/var/lib/mysql
     environment:
       MYSQL_ROOT_PASSWORD: devstack
       MYSQL_USER: devstack
@@ -86,7 +88,7 @@ cat >> "$OUTPUT" <<PHPMA
     image: phpmyadmin:latest
     container_name: devstack-phpmyadmin
     ports:
-      - "\${PHPMYADMIN_PORT:-8082}:80"
+      - "${PHPMYADMIN_PORT}:80"
     environment:
       PMA_HOST: mysql
       PMA_PORT: 3306
@@ -100,9 +102,9 @@ cat >> "$OUTPUT" <<REDIS
     image: redis:7-alpine
     container_name: devstack-redis
     ports:
-      - "\${REDIS_PORT:-6380}:6379"
+      - "${REDIS_PORT}:6379"
     volumes:
-      - \${DEVSTACK_DATA_DIR:-./data}/redis:/data
+      - ${DATA_DIR}/redis:/data
     restart: unless-stopped
 REDIS
 

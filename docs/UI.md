@@ -1,228 +1,330 @@
-# UI Mockup
+# Devstack — UI/UX Specification
 
-## Global Layout
+## Design Principles
 
-```
-┌─────────────────────────────────────────────────────┐
-│  Devstack                                    — ☐ ✕ │
-├──────────────────┬──────────────────────────────────┤
-│  ● Dashboard     │                                  │
-│  ■ Projects      │        MAIN CONTENT              │
-│  ⚙ Settings      │                                  │
-│  📋 Logs         │                                  │
-│                  │                                  │
-│  ─────────────── │                                  │
-│                  │                                  │
-│  [▶ Start All]   │                                  │
-│  [■ Stop All]    │                                  │
-│  [⟳ Restart]     │                                  │
-│                  │                                  │
-│  ● VM Running    │                                  │
-│  RAM 2.1/4GB     │                                  │
-├──────────────────┴──────────────────────────────────┤
-│ [my-laravel-app]  [nuxt-blog]  [+ tab]   ☐ ☐ ✕     │
-│ ~/Devstack/projects/laravel-app                     │
-│ $ _                                                 │
-└─────────────────────────────────────────────────────┘
-```
+1. **Native Feel** — Looks like a macOS system app, not a web page
+2. **Information Density** — Show relevant data without clutter
+3. **Keyboard-First** — Power users can navigate without mouse
+4. **Instant Feedback** — Every action has immediate visual response
+5. **Consistent Spacing** — 4px base unit, multiples of 4 for all spacing
 
-## Screen 1: Dashboard
+## Color Palette
 
-```
-┌──────────────────────────────────────────────────────┐
-│  Dashboard                                            │
-├──────────────────────────────────────────────────────┤
-│  ● All systems running  |  4 projects  |  VM 2.1/4GB │
-│                                                        │
-│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ │
-│  │ Apache   │ │ Nginx    │ │ MySQL    │ │ MariaDB  │ │
-│  │ ● 8080   │ │ ○ 8081   │ │ ● 3307   │ │ ○ 3308   │ │
-│  │ CPU 2.1% │ │          │ │ CPU 0.8% │ │          │ │
-│  │ RAM 45MB │ │          │ │ RAM 256MB│ │          │ │
-│  │ [▶][■][⟳]│ │ [▶][■][⟳]│ │ [▶][■][⟳]│ │ [▶][■][⟳]│ │
-│  └──────────┘ └──────────┘ └──────────┘ └──────────┘ │
-│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ │
-│  │ MongoDB  │ │ Redis    │ │ Mailpit  │ │ phpMyAdm │ │
-│  │ ● 27018  │ │ ● 6380   │ │ ○ 8025   │ │ ● 8082   │ │
-│  │ CPU 0.3% │ │ CPU 0.1% │ │          │ │          │ │
-│  │ RAM 89MB │ │ RAM 3MB  │ │          │ │          │ │
-│  │ [▶][■][⟳]│ │ [▶][■][⟳]│ │ [▶][■][⟳]│ │ [▶][■][⟳]│ │
-│  └──────────┘ └──────────┘ └──────────┘ └──────────┘ │
-│                                                        │
-│  ● Quick Actions                                       │
-│  [Open phpMyAdmin] [Open Mailpit] [Open Project ▼]    │
-│                                                        │
-│  ▼ Recent Logs                                         │
-│  [18:32:01] ✅ Apache started on port 8080             │
-│  [18:32:01] ✅ MySQL started on port 3307              │
-│  [18:32:10] 📥 GET / → laravel.test :200               │
-└──────────────────────────────────────────────────────┘
-```
+### Light Mode (`data-theme="light"`)
 
-## Screen 2: Projects
-
-```
-┌──────────────────────────────────────────────────────┐
-│  Projects                           [+ Add Project]  │
-├──────────────────────────────────────────────────────┤
-│                                                        │
-│  ┌──────────────────────────────────────────────────┐ │
-│  │ my-laravel-app                         ● Running │ │
-│  │ 📁 ~/Devstack/projects/laravel-app              │ │
-│  │ Apache : PHP 8.2 : MySQL : Redis                 │ │
-│  │ 🌐 my-laravel-app.test                           │ │
-│  │ [▶][■][⟳]  [Open] [⚙ Edit] [✕ Remove]           │ │
-│  └──────────────────────────────────────────────────┘ │
-│  ┌──────────────────────────────────────────────────┐ │
-│  │ nuxt-blog                               ○ Stopped│ │
-│  │ 📁 ~/Devstack/projects/nuxt-blog                │ │
-│  │ Nginx : Node.js 20 : MongoDB                      │ │
-│  │ 🌐 nuxt-blog.test                                 │ │
-│  │ [▶][■][⟳]  [Open] [⚙ Edit] [✕ Remove]           │ │
-│  └──────────────────────────────────────────────────┘ │
-│  ┌──────────────────────────────────────────────────┐ │
-│  │ wordpress-site                          ● Running │ │
-│  │ 📁 ~/Devstack/projects/wordpress                │ │
-│  │ Apache : PHP 8.1 : MariaDB                        │ │
-│  │ 🌐 wordpress-site.test                            │ │
-│  │ [▶][■][⟳]  [Open] [⚙ Edit] [✕ Remove]           │ │
-│  └──────────────────────────────────────────────────┘ │
-└──────────────────────────────────────────────────────┘
-```
-
-## Screen 3: Settings
-
-```
-┌──────────────────────────────────────────────────────┐
-│  Settings                                             │
-├──────────────────────────────────────────────────────┤
-│                                                        │
-│  ▼ General                                             │
-│    Projects dir:  ~/Devstack/projects                 │
-│    Default domain: .test                               │
-│    Auto start services on app launch:  ● Yes  ○ No    │
-│                                                        │
-│  ▼ Ports                                               │
-│    Service        Port     Status                      │
-│    Apache       [8080]  ● Free                        │
-│    Nginx        [8081]  ● Free                        │
-│    MySQL        [3307]  ● Free                        │
-│    MariaDB      [3308]  ● Free                        │
-│    MongoDB      [27018] ● Free                        │
-│    Redis        [6380]  ● Free                        │
-│    phpMyAdmin   [8082]  ● Free                        │
-│    Mailpit UI   [8025]  ● Free                        │
-│    Mailpit SMTP [1025]  ● Free                        │
-│    [Auto-fix Conflicts]                                │
-│                                                        │
-│  ▼ Reverse Proxy                                       │
-│    ● Traefik  ○ Caddy                                  │
-│                                                        │
-│  ▼ PHP                                                 │
-│    Default version: [8.3 ▼]                           │
-│    ☑ PHP 8.1  ☑ PHP 8.2  ☑ PHP 8.3                   │
-│                                                        │
-│  ▼ DNS                                                 │
-│    ● dnsmasq (auto *.test → 127.0.0.1)                │
-│    ○ /etc/hosts (manual)                               │
-│    [Test DNS] [Restart DNS]                            │
-│                                                        │
-│  ▼ Resources                                           │
-│    VM CPU:  [4] (detected: 8 cores)                    │
-│    VM RAM:  [4] GB (detected: 16GB)                   │
-│    Container memory limit: [512] MB per service        │
-│                                                        │
-│  ▼ License                                             │
-│    ● Pro — Thank you for supporting!                   │
-│    License key: [**********************************]   │
-│    [Deactivate]                                         │
-│                                                        │
-│  ▼ Advanced                                            │
-│    [Uninstall Devstack]                                 │
-└──────────────────────────────────────────────────────┘
-```
-
-## Screen 4: Logs
-
-```
-┌──────────────────────────────────────────────────────┐
-│  Logs                          Filter: [All ▼] [Search] │
-├──────────────────────────────────────────────────────┤
-│                                                        │
-│  [18:32:01] ✅ [System] Apache started on port 8080   │
-│  [18:32:01] ✅ [System] MySQL started on port 3307    │
-│  [18:32:02] ✅ [System] phpMyAdmin ready at :8082     │
-│  [18:32:05] ⚠ [nuxt-blog] Nginx failed — port conflict│
-│  [18:32:05] ▶ [System] Auto-fixing port...             │
-│  [18:32:06] ✅ [nuxt-blog] Nginx started on port 8083 │
-│  [18:32:10] 📥 [laravel] GET / → 200 :120ms           │
-│  [18:32:11] 📥 [laravel] GET /login → 200 :45ms       │
-│  [18:32:12] 📥 [nuxt-blog] POST /api → 404 :32ms      │
-│  [18:32:15] 🗄 [laravel] MySQL query: SELECT * FROM    │
-│  [18:32:20] ⚠ [laravel] PHP Warning: Undefined var    │
-│                                                        │
-│  [───────────────────────────────────────────────]     │
-│  ● Live  [Pause] [Clear]                               │
-└──────────────────────────────────────────────────────┘
-```
-
-## Add Project Modal
-
-```
-┌──────────────────────────────────────────────┐
-│  Add Project                                  │
-├──────────────────────────────────────────────┤
-│                                               │
-│  ○ Local folder    ● Git URL                  │
-│                                               │
-│  Git URL: [https://github.com/user/repo.git] │
-│  Branch:   [main ▼]                           │
-│  Clone into: ~/Devstack/projects/[auto-fill ▼]│
-│                                               │
-│  ───────────────── OR ───────────────────    │
-│                                               │
-│  Local folder: [~/Projects/my-app]            │
-│               [Browse...]                     │
-│                                               │
-│  Project name: [my-app] (auto from folder)   │
-│                                               │
-│  Web server:  ● Apache  ○ Nginx               │
-│  PHP version: [8.3 ▼]                         │
-│                                               │
-│  Database (auto-create):                      │
-│  ☑ MySQL  ☐ MariaDB  ☐ MongoDB  ☐ Redis      │
-│                                               │
-│  [Cancel]              [Add Project]          │
-└──────────────────────────────────────────────┘
-```
-
-## Confirm Dialog
-
-```
-┌──────────────────────────────────────┐
-│  Stop All Services?                   │
-│                                       │
-│  ⚠ This will stop:                    │
-│  ☑ Apache (running)                   │
-│  ☑ MySQL (running)                    │
-│  ☐ Nginx (stopped)                    │
-│  ☑ Redis (running)                    │
-│                                       │
-│  ☐ Don't show this again              │
-│                                       │
-│  [Cancel]   [Stop All]                │
-└──────────────────────────────────────┘
-```
-
-## Color Scheme
-
-| Element | Light | Dark |
+| Token | Value | Usage |
 |---|---|---|
-| Background | White | Gray 900 |
-| Sidebar | Gray 50 | Gray 800 |
-| Service ON | Green 500 | Green 400 |
-| Service OFF | Gray 300 | Gray 600 |
-| Error | Red 500 | Red 400 |
-| Warning | Amber 500 | Amber 400 |
+| `--color-bg` | `#fafafa` | Main background |
+| `--color-sidebar` | `#f4f4f5` | Sidebar background |
+| `--color-card` | `#ffffff` | Card surfaces |
+| `--color-border` | `#e4e4e7` | Borders, dividers |
+| `--color-hover` | `#f4f4f5` | Hover states |
+| `--color-text` | `#18181b` | Primary text |
+| `--color-text-secondary` | `#71717a` | Secondary text |
+| `--color-primary` | `#6366f1` | Primary actions (indigo) |
+| `--color-primary-hover` | `#4f46e5` | Primary hover |
+| `--color-success` | `#22c55e` | Running, success |
+| `--color-warning` | `#f59e0b` | Warnings |
+| `--color-error` | `#ef4444` | Errors, stopped |
+| `--color-query` | `#8b5cf6` | Query logs (purple) |
 
-Mengikuti mode sistem macOS (light/dark otomatis).
+### Dark Mode (`data-theme="dark"`)
+
+| Token | Value | Usage |
+|---|---|---|
+| `--color-bg` | `#09090b` | Main background |
+| `--color-sidebar` | `#131316` | Sidebar background |
+| `--color-card` | `#18181b` | Card surfaces |
+| `--color-border` | `#27272a` | Borders |
+| `--color-hover` | `#27272a` | Hover states |
+| `--color-text` | `#fafafa` | Primary text |
+| `--color-text-secondary` | `#a1a1aa` | Secondary text |
+| `--color-primary` | `#818cf8` | Primary actions |
+| `--color-primary-hover` | `#6366f1` | Primary hover |
+| `--color-success` | `#4ade80` | Running, success |
+| `--color-warning` | `#fbbf24` | Warnings |
+| `--color-error` | `#f87171` | Errors |
+| `--color-query` | `#a78bfa` | Query logs |
+
+### Terminal Colors (Fixed, theme-independent)
+
+| Token | Value | Usage |
+|---|---|---|
+| `--color-terminal-bg` | `#1a1b26` | Terminal background |
+| `--color-terminal-header` | `#16161e` | Terminal header |
+| `--color-terminal-border` | `#2f3344` | Terminal borders |
+| `--color-terminal-text` | `#a9b1d6` | Terminal text |
+| `--color-terminal-muted` | `#565f89` | Terminal muted |
+| `--color-terminal-bright` | `#c0caf5` | Terminal bright |
+| `--color-terminal-prompt` | `#73daca` | Terminal prompt |
+
+## Typography
+
+| Class | Size | Weight | Usage |
+|---|---|---|---|
+| `.page-title` | 1.25rem (20px) | 700 | Page headings |
+| `.page-subtitle` | 0.8125rem (13px) | 400 | Page descriptions |
+| `.section-title` | 0.875rem (14px) | 600 | Section headings |
+| `.label` | 0.75rem (12px) | 500 | Form labels |
+| `.panel-header` | 0.6875rem (11px) | 600 | Panel headers, uppercase |
+
+Font stack: `-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif`
+
+## Spacing Scale
+
+| Token | Value | Usage |
+|---|---|---|
+| `gap-1` | 0.25rem (4px) | Tight spacing |
+| `gap-2` | 0.5rem (8px) | Default spacing |
+| `gap-3` | 0.75rem (12px) | Comfortable spacing |
+| `gap-4` | 1rem (16px) | Section spacing |
+| `gap-6` | 1.5rem (24px) | Large spacing |
+| `p-2` | 0.5rem (8px) | Small padding |
+| `p-3` | 0.75rem (12px) | Default padding |
+| `p-4` | 1rem (16px) | Card padding |
+| `p-6` | 1.5rem (24px) | Page padding |
+
+## Border Radius
+
+| Token | Value | Usage |
+|---|---|---|
+| `rounded` | 0.375rem (6px) | Small elements |
+| `rounded-lg` | 0.5rem (8px) | Buttons, inputs |
+| `rounded-xl` | 0.75rem (12px) | Cards |
+| `rounded-2xl` | 1rem (16px) | Modals |
+| `rounded-full` | 9999px | Badges, toggles |
+
+## Shadows
+
+| Token | Value | Usage |
+|---|---|---|
+| `--shadow-card` | `0 1px 2px rgba(0,0,0,0.04), 0 1px 3px rgba(0,0,0,0.05)` | Cards (light) |
+| `--shadow-elevated` | `0 20px 48px -12px rgba(0,0,0,0.18)` | Modals, dropdowns |
+
+## Component Classes
+
+### Cards
+
+```css
+.card {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-card);
+}
+
+.card-interactive:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 35%, var(--color-border));
+  box-shadow: 0 4px 16px -4px color-mix(in oklab, var(--color-primary) 18%, transparent);
+}
+```
+
+### Buttons
+
+| Class | Style | Usage |
+|---|---|---|
+| `.btn` | Base button | Default actions |
+| `.btn-primary` | Gradient indigo | Primary actions (Add, Deploy, Save) |
+| `.btn-danger` | Red border | Destructive actions (Stop, Remove) |
+| `.btn-success` | Green border | Positive actions (Start, Enable) |
+| `.btn-ghost` | Transparent | Secondary actions |
+
+All buttons: `border-radius: 0.5rem`, `font-size: 0.75rem`, `padding: 0.375rem 0.75rem`, `transition: 0.15s`
+
+### Badges
+
+| Class | Color | Usage |
+|---|---|---|
+| `.badge-success` | Green | Running, active, enabled |
+| `.badge-warning` | Amber | Warning, pending |
+| `.badge-error` | Red | Stopped, error, failed |
+| `.badge-primary` | Indigo | Info, selected |
+| `.badge-muted` | Gray | Neutral, disabled |
+
+All badges: `font-size: 0.6875rem`, `border-radius: 9999px`, `padding: 0.125rem 0.5rem`
+
+### Form Controls
+
+```css
+.input, .select {
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-card);
+  font-size: 0.8125rem;
+  padding: 0.375rem 0.625rem;
+}
+
+.input:focus, .select:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 20%, transparent);
+}
+```
+
+### Navigation
+
+```css
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.nav-item-active {
+  background-color: color-mix(in oklab, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+```
+
+### Toggle Switch
+
+```css
+.toggle {
+  width: 2.25rem;
+  height: 1.25rem;
+}
+
+.toggle-track {
+  background-color: var(--color-border);
+  border-radius: 9999px;
+}
+
+.toggle input:checked + .toggle-track {
+  background-color: var(--color-primary);
+}
+
+.toggle-thumb {
+  width: 1rem;
+  height: 1rem;
+  background-color: #ffffff;
+  border-radius: 50%;
+  transform: translateX(1rem) when checked;
+}
+```
+
+### Modal
+
+```css
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background-color: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  animation: fade-in 0.15s ease-out;
+}
+
+.modal {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-elevated);
+  animation: modal-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+```
+
+## Animations
+
+| Name | Duration | Easing | Usage |
+|---|---|---|---|
+| `fade-in` | 0.15s | ease-out | Modal overlay |
+| `modal-in` | 0.18s | cubic-bezier(0.16, 1, 0.3, 1) | Modal content |
+| `toast-in` | 0.2s | ease-out | Toast notifications |
+
+## Layout Structure
+
+```
+┌────────────────────────────────────────┐
+│ Sidebar │        Main Content         │
+│ (240px) │                             │
+│         │  ┌────────────────────────┐ │
+│  Logo   │  │ Page Header            │ │
+│  Nav    │  │ (title + subtitle)     │ │
+│  Items  │  └────────────────────────┘ │
+│         │                             │
+│  VM     │  ┌────────────────────────┐ │
+│  Status │  │ Page Content           │ │
+│  Svcs   │  │ (cards, tables, forms) │ │
+│         │  └────────────────────────┘ │
+│         │                             │
+│         │  ┌────────────────────────┐ │
+│         │  │ Terminal Panel         │ │
+│         │  │ (toggle via Ctrl+J)    │ │
+│         │  └────────────────────────┘ │
+└────────────────────────────────────────┘
+```
+
+## Page Layouts
+
+### Dashboard
+
+- Service cards in grid (2-3 columns)
+- Quick actions row (phpMyAdmin, Mailpit buttons)
+- Resource chart (CPU/RAM/Disk over time)
+- Recent logs preview
+
+### Projects
+
+- Project cards with name, domain, status badge
+- Action buttons: Start, Stop, Restart, Open
+- Add Project button (top right)
+- Empty state with illustration
+
+### Databases
+
+- Server list (left panel): MySQL, MariaDB, MongoDB
+- Database list (right panel): name, size, tables
+- Query runner (bottom): SQL input, results table
+
+### Deploy
+
+- VPS config form: host, port, user, SSH key, remote dir
+- Project list with deploy buttons
+- Deployment history table
+
+### Settings
+
+- Collapsible sections (▼ System, ▼ Appearance, etc.)
+- Form controls: inputs, selects, toggles
+- Save/reset buttons per section
+
+### Logs
+
+- Filter bar: level dropdown, search input
+- Log entries: timestamp, level badge, project, service, message
+- Auto-scroll toggle, pause/resume button
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Cmd/Ctrl + 1` | Dashboard |
+| `Cmd/Ctrl + 2` | Projects |
+| `Cmd/Ctrl + 3` | Databases |
+| `Cmd/Ctrl + 4` | Deploy |
+| `Cmd/Ctrl + 5` | Settings |
+| `Cmd/Ctrl + 6` | Logs |
+| `Cmd/Ctrl + ,` | Settings |
+| `Cmd/Ctrl + J` | Toggle terminal |
+| `Esc` | Close modal / Return to dashboard |
+
+## Responsive Behavior
+
+- Minimum window: 900×600
+- Default window: 1200×800
+- Sidebar: fixed 240px
+- Main content: fluid, scrollable
+- Terminal panel: 40% height when open
+
+## Accessibility
+
+- Focus rings on all interactive elements
+- ARIA labels on icon buttons
+- Keyboard navigation support
+- Color contrast: WCAG AA compliant
+- Reduced motion support (disable animations)

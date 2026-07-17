@@ -34,7 +34,7 @@ pub struct ConflictInfo {
 }
 
 #[tauri::command]
-pub fn check_conflicts() -> Result<Vec<ConflictInfo>, String> {
+pub async fn check_conflicts() -> Result<Vec<ConflictInfo>, String> {
     let mut conflicts = Vec::new();
     for port in [80, 443, 3306, 6379, 27017] {
         let output = std::process::Command::new("lsof")

@@ -11,9 +11,22 @@ pub struct Project {
     pub web_server: String,
     pub php_version: String,
     pub databases: Vec<String>,
+    #[serde(default)]
+    pub package_manager: String,
+    #[serde(default = "default_dev_script")]
+    pub dev_script: String,
+    #[serde(default)]
+    pub custom_dev_script: String,
+    #[serde(default)]
+    pub node_memory_mb: u32,
+}
+
+fn default_dev_script() -> String {
+    "dev".to_string()
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+#[serde(rename_all = "lowercase")]
 pub enum ProjectStatus {
     Running,
     Stopped,

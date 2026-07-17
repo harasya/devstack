@@ -1,7 +1,7 @@
 use std::process::Command;
 
 #[tauri::command]
-pub fn setup_dns() -> Result<String, String> {
+pub async fn setup_dns() -> Result<String, String> {
     if cfg!(target_os = "macos") {
         // Configure dnsmasq for .test domains
         let _config_cmd = Command::new("sh")
@@ -14,7 +14,7 @@ pub fn setup_dns() -> Result<String, String> {
             .output()
             .map_err(|e| format!("Resolver config failed: {}", e))?;
 
-        Command::new("brew")
+        Command::new(crate::services::bins::resolve("brew"))
             .args(["services", "restart", "dnsmasq"])
             .output()
             .ok();
@@ -26,8 +26,8 @@ pub fn setup_dns() -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn dns_status() -> Result<String, String> {
-    let dnsmasq_check = Command::new("brew")
+pub async fn dns_status() -> Result<String, String> {
+    let dnsmasq_check = Command::new(crate::services::bins::resolve("brew"))
         .args(["services", "list"])
         .output()
         .ok();
@@ -42,7 +42,7 @@ pub fn dns_status() -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn remove_dns() -> Result<String, String> {
+pub async fn remove_dns() -> Result<String, String> {
     if cfg!(target_os = "macos") {
         Command::new("sh")
             .args(["-c", "sudo rm -f /usr/local/etc/dnsmasq.d/test.conf"])
@@ -52,7 +52,7 @@ pub fn remove_dns() -> Result<String, String> {
             .args(["-c", "sudo rm -f /etc/resolver/test"])
             .output()
             .ok();
-        Command::new("brew")
+        Command::new(crate::services::bins::resolve("brew"))
             .args(["services", "restart", "dnsmasq"])
             .output()
             .ok();

@@ -1,17 +1,11 @@
 import { useToastStore, type Toast } from "@/lib/toast";
+import Icon, { type IconName } from "@/components/Common/Icon";
 
-const typeStyles: Record<Toast["type"], { bg: string; icon: string }> = {
-  success: { bg: "rgba(34,197,94,0.15)", icon: "✅" },
-  error: { bg: "rgba(239,68,68,0.15)", icon: "❌" },
-  warning: { bg: "rgba(245,158,11,0.15)", icon: "⚠" },
-  info: { bg: "rgba(59,130,246,0.15)", icon: "ℹ" },
-};
-
-const typeBorder: Record<Toast["type"], string> = {
-  success: "var(--color-success)",
-  error: "var(--color-error)",
-  warning: "var(--color-warning)",
-  info: "var(--color-primary)",
+const typeStyles: Record<Toast["type"], { icon: IconName; border: string }> = {
+  success: { icon: "checkCircle", border: "border-success" },
+  error: { icon: "xCircle", border: "border-error" },
+  warning: { icon: "alertTriangle", border: "border-warning" },
+  info: { icon: "info", border: "border-primary" },
 };
 
 export default function ToastContainer() {
@@ -21,69 +15,32 @@ export default function ToastContainer() {
   if (toasts.length === 0) return null;
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        bottom: "16px",
-        right: "16px",
-        display: "flex",
-        flexDirection: "column",
-        gap: "8px",
-        zIndex: 2000,
-        maxWidth: "380px",
-      }}
-    >
+    <div className="fixed right-4 bottom-4 z-[2000] flex max-w-[380px] flex-col gap-2">
       {toasts.map((toast) => {
-        const { bg, icon } = typeStyles[toast.type];
+        const { icon, border } = typeStyles[toast.type];
         return (
           <div
             key={toast.id}
-            style={{
-              backgroundColor: "var(--color-card)",
-              border: `1px solid ${typeBorder[toast.type]}`,
-              borderLeft: `4px solid ${typeBorder[toast.type]}`,
-              borderRadius: "10px",
-              padding: "12px 16px",
-              boxShadow: "0 8px 24px rgba(0,0,0,0.15)",
-              display: "flex",
-              alignItems: "flex-start",
-              gap: "10px",
-              animation: "slideIn 0.2s ease-out",
-            }}
+            className={`animate-toast-in flex items-start gap-2.5 rounded-[10px] border border-l-4 bg-card px-4 py-3 shadow-elevated ${border}`}
           >
-            <span style={{ fontSize: "16px", flexShrink: 0 }}>{icon}</span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: "13px", fontWeight: 600, marginBottom: "2px" }}>{toast.title}</div>
+            <span className="shrink-0"><Icon name={icon} size={16} /></span>
+            <div className="min-w-0 flex-1">
+              <div className="mb-0.5 text-[13px] font-semibold">{toast.title}</div>
               {toast.message && (
-                <div style={{ fontSize: "12px", color: "var(--color-text-secondary)", wordBreak: "break-word" }}>
+                <div className="text-xs break-words text-text-secondary">
                   {toast.message}
                 </div>
               )}
             </div>
             <button
               onClick={() => removeToast(toast.id)}
-              style={{
-                background: "none",
-                border: "none",
-                cursor: "pointer",
-                color: "var(--color-text-secondary)",
-                fontSize: "14px",
-                padding: "2px",
-                flexShrink: 0,
-              }}
+              className="shrink-0 cursor-pointer border-none bg-transparent p-0.5 text-sm text-text-secondary transition-colors hover:text-text"
             >
-              ✕
+              <Icon name="x" size={14} />
             </button>
           </div>
         );
       })}
-
-      <style>{`
-        @keyframes slideIn {
-          from { transform: translateX(100%); opacity: 0; }
-          to { transform: translateX(0); opacity: 1; }
-        }
-      `}</style>
     </div>
   );
 }

@@ -1,0 +1,23 @@
+{
+  "version": "1.0.0",
+  "notes": "Initial release of Devstack — local web development environment manager.",
+  "pub_date": "2026-07-12T00:00:00Z",
+  "platforms": {
+    "darwin-aarch64": {
+      "signature": "",
+      "url": "https://github.com/harasya/devstack/releases/download/v1.0.0/Devstack_1.0.0_aarch64.dmg"
+    },
+    "darwin-x86_64": {
+      "signature": "",
+      "url": "https://github.com/harasya/devstack/releases/download/v1.0.0/Devstack_1.0.0_x64.dmg"
+    },
+    "linux-x86_64": {
+      "signature": "",
+      "url": "https://github.com/harasya/devstack/releases/download/v1.0.0/Devstack_1.0.0_amd64.AppImage"
+    },
+    "windows-x86_64": {
+      "signature": "",
+      "url": "https://github.com/harasya/devstack/releases/download/v1.0.0/Devstack_1.0.0_x64-setup.exe"
+    }
+  }
+}

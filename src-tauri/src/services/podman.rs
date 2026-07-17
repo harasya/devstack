@@ -3,7 +3,7 @@
 use std::process::Command;
 
 pub fn ensure_machine_running() -> Result<(), String> {
-    let info = Command::new("podman")
+    let info = Command::new(crate::services::bins::resolve("podman"))
         .args(["machine", "info", "--format", "json"])
         .output();
 
@@ -16,7 +16,7 @@ pub fn ensure_machine_running() -> Result<(), String> {
 
             // Machine exists but not running
             if stdout.contains("devstack") {
-                Command::new("podman")
+                Command::new(crate::services::bins::resolve("podman"))
                     .args(["machine", "start", "devstack"])
                     .output()
                     .map_err(|e| format!("Failed to start VM: {}", e))?;
@@ -28,7 +28,7 @@ pub fn ensure_machine_running() -> Result<(), String> {
             let ram_gb = get_recommended_ram();
             let cpus = get_recommended_cpus();
 
-            Command::new("podman")
+            Command::new(crate::services::bins::resolve("podman"))
                 .args([
                     "machine", "init",
                     "--cpus", &cpus.to_string(),
@@ -39,7 +39,7 @@ pub fn ensure_machine_running() -> Result<(), String> {
                 .output()
                 .map_err(|e| format!("Failed to init VM: {}", e))?;
 
-            Command::new("podman")
+            Command::new(crate::services::bins::resolve("podman"))
                 .args(["machine", "start", "devstack"])
                 .output()
                 .map_err(|e| format!("Failed to start VM: {}", e))?;

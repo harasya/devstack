@@ -1,0 +1,43 @@
+version: "3.8"
+
+services:
+  php-8.3-apache:
+    image: php:8.3-apache
+    container_name: devstack-php-8.3-apache
+    ports:
+      - "8085:80"
+    volumes:
+      - /Users/harasya/Devstack/projects:/var/www
+    environment:
+      - APACHE_DOCUMENT_ROOT=/var/www
+    restart: unless-stopped
+  mysql:
+    image: mysql:8.4
+    container_name: devstack-mysql
+    ports:
+      - "3307:3306"
+    volumes:
+      - /Users/harasya/Devstack/data/mysql:/var/lib/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: devstack
+      MYSQL_USER: devstack
+      MYSQL_PASSWORD: devstack
+    restart: unless-stopped
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: devstack-phpmyadmin
+    ports:
+      - "8082:80"
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 256M
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    container_name: devstack-redis
+    ports:
+      - "6380:6379"
+    volumes:
+      - /Users/harasya/Devstack/data/redis:/data
+    restart: unless-stopped

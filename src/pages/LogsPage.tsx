@@ -1,26 +1,31 @@
-import { useState } from "react";
-import { useStore } from "@/lib/store";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { useLogsStore } from "@/lib/stores/logsStore";
+import Icon from "@/components/Common/Icon";
 
 const levelIcon: Record<string, string> = {
-  info: "✅",
-  warn: "⚠",
-  error: "❌",
-  request: "📥",
-  query: "🗄",
+  info: "checkCircle",
+  warn: "alertTriangle",
+  error: "xCircle",
+  request: "inbox",
+  query: "database",
 };
 
-const levelColor: Record<string, string> = {
-  info: "var(--color-success)",
-  warn: "var(--color-warning)",
-  error: "var(--color-error)",
-  request: "var(--color-primary)",
-  query: "#8b5cf6",
+const levelClass: Record<string, string> = {
+  info: "text-success",
+  warn: "text-warning",
+  error: "text-error",
+  request: "text-primary",
+  query: "text-query",
 };
 
 export default function LogsPage() {
-  const logs = useStore((s) => s.logs);
+  const logs = useLogsStore((s) => s.logs);
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [paused, setPaused] = useState(false);
+  const [newCount, setNewCount] = useState(0);
+  const logEndRef = useRef<HTMLDivElement>(null);
+  const prevLengthRef = useRef(logs.length);
 
   const filtered = logs.filter((entry) => {
     if (filter === "errors" && entry.level !== "error" && entry.level !== "warn") return false;
@@ -31,27 +36,44 @@ export default function LogsPage() {
 
   const projects = [...new Set(logs.map((l) => l.project))];
 
+  // Track new logs for pause indicator
+  useEffect(() => {
+    if (paused && logs.length > prevLengthRef.current) {
+      setNewCount((c) => c + (logs.length - prevLengthRef.current));
+    }
+    prevLengthRef.current = logs.length;
+  }, [logs.length, paused]);
+
+  // Auto-scroll to bottom
+  useEffect(() => {
+    if (!paused && logEndRef.current) {
+      logEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [filtered.length, paused]);
+
+  const handlePause = useCallback(() => {
+    if (paused) {
+      setPaused(false);
+      setNewCount(0);
+    } else {
+      setPaused(true);
+    }
+  }, [paused]);
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
-        <h1 style={{ fontSize: "20px", fontWeight: 700, margin: 0 }}>
+    <div className="flex h-full flex-col">
+      <div className="mb-4 flex items-center justify-between">
+        <h1 className="page-title">
           Logs
-          <span style={{ fontSize: "14px", fontWeight: 400, color: "var(--color-text-secondary)", marginLeft: "8px" }}>
+          <span className="ml-2 text-sm font-normal text-text-secondary">
             ({filtered.length})
           </span>
         </h1>
-        <div style={{ display: "flex", gap: "8px" }}>
+        <div className="flex gap-2">
           <select
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            style={{
-              padding: "6px 10px",
-              borderRadius: "6px",
-              border: "1px solid var(--color-border)",
-              background: "var(--color-card)",
-              color: "var(--color-text)",
-              fontSize: "12px",
-            }}
+            className="select text-xs"
           >
             <option value="all">All Services</option>
             <option value="errors">Errors only</option>
@@ -64,76 +86,61 @@ export default function LogsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search..."
-            style={{
-              padding: "6px 10px",
-              borderRadius: "6px",
-              border: "1px solid var(--color-border)",
-              background: "transparent",
-              color: "var(--color-text)",
-              fontSize: "12px",
-              width: "150px",
-            }}
+            className="input w-[150px] text-xs"
           />
+          <button
+            onClick={handlePause}
+            className={`btn ${paused ? "border-warning/45 bg-warning/10 font-semibold text-warning" : ""}`}
+          >
+            {paused ? <><Icon name="play" size={14} /> Resume ({newCount} new)</> : <><Icon name="pause" size={14} /> Pause</>}
+          </button>
         </div>
       </div>
 
-      <div
-        style={{
-          flex: 1,
-          border: "1px solid var(--color-border)",
-          borderRadius: "10px",
-          backgroundColor: "var(--color-card)",
-          overflow: "auto",
-          fontFamily: "monospace",
-          fontSize: "12px",
-        }}
-      >
+      <div className="card flex-1 overflow-auto font-mono text-xs">
         {filtered.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "48px", color: "var(--color-text-secondary)" }}>
+          <div className="empty-state">
             {search ? "No matching logs found." : "No logs yet. Start services to see logs here."}
           </div>
         ) : (
           filtered.map((entry, i) => (
             <div
-              key={i}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                padding: "6px 12px",
-                borderBottom: "1px solid var(--color-border)",
-                color: "var(--color-text-secondary)",
-              }}
+              key={`${entry.timestamp}-${i}`}
+              className="group flex items-center gap-2 border-b border-border px-3 py-1.5 text-text-secondary transition-colors hover:bg-hover/50"
             >
-              <span style={{ color: "#9ca3af", width: "60px", flexShrink: 0 }}>[{entry.timestamp}]</span>
-              <span style={{ width: "20px", flexShrink: 0 }}>{levelIcon[entry.level] || "•"}</span>
-              <span
-                style={{
-                  width: "80px",
-                  flexShrink: 0,
-                  color: levelColor[entry.level],
-                  fontWeight: 500,
-                }}
-              >
+              <span className="w-[60px] shrink-0 text-text-secondary/70">[{entry.timestamp}]</span>
+              <span className="w-5 shrink-0"><Icon name={(levelIcon[entry.level] || "circle") as any} size={12} /></span>
+              <span className={`w-20 shrink-0 font-medium ${levelClass[entry.level]}`}>
                 [{entry.project}]
               </span>
-              <span>{entry.message}</span>
+              <span className="flex-1">{entry.message}</span>
+              <button
+                onClick={() => navigator.clipboard.writeText(entry.message)}
+                className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity text-text-secondary/50 hover:text-text"
+                title="Copy message"
+              >
+                <Icon name="clipboardList" size={12} />
+              </button>
             </div>
           ))
         )}
+        <div ref={logEndRef} />
       </div>
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "12px",
-          padding: "8px 12px",
-          fontSize: "12px",
-          color: "var(--color-text-secondary)",
-        }}
-      >
-        <span style={{ color: "var(--color-success)" }}>{logs.length > 0 ? "● Live" : "○ Idle"}</span>
+      <div className="flex items-center justify-between px-3 py-2 text-xs text-text-secondary">
+        <div className="flex items-center gap-3">
+          <span className={logs.length > 0 ? "text-success" : "text-text-secondary"}>
+            {logs.length > 0 ? <><Icon name="circle" size={8} className="inline-block align-middle fill-current" /> <span className="align-middle">Live</span></> : <><Icon name="circle" size={8} className="inline-block align-middle" /> <span className="align-middle">Idle</span></>}
+          </span>
+          <span>{logs.length} entries</span>
+          {paused && <span className="text-warning">(paused — {newCount} new)</span>}
+        </div>
+        <button
+          onClick={() => useLogsStore.getState().clearLogs()}
+          className="btn text-[11px] text-text-secondary"
+        >
+          Clear
+        </button>
       </div>
     </div>
   );

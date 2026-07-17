@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import Icon from "@/components/Common/Icon";
 
 interface ImagePull {
   image: string;
@@ -33,81 +33,50 @@ export default function PullProgress({ pulls = mockPulls }: PullProgressProps) {
   const overallPct = totalMb > 0 ? Math.round((currentMb / totalMb) * 100) : 0;
 
   return (
-    <div
-      style={{
-        border: "1px solid var(--color-border)",
-        borderRadius: "10px",
-        padding: "20px",
-        backgroundColor: "var(--color-card)",
-        maxWidth: "500px",
-      }}
-    >
-      <div style={{ fontSize: "14px", fontWeight: 600, marginBottom: "8px" }}>
+    <div className="card max-w-[500px] p-5">
+      <div className="mb-2 text-sm font-semibold">
         Pulling images ({totalDone + totalPulling}/{pulls.length})
       </div>
 
       {/* Overall progress */}
-      <div style={{ marginBottom: "16px" }}>
-        <div
-          style={{
-            height: "6px",
-            backgroundColor: "var(--color-border)",
-            borderRadius: "3px",
-            overflow: "hidden",
-            marginBottom: "4px",
-          }}
-        >
+      <div className="mb-4">
+        <div className="mb-1 h-1.5 overflow-hidden rounded-full bg-border">
           <div
-            style={{
-              height: "100%",
-              width: `${overallPct}%`,
-              backgroundColor: "var(--color-primary)",
-              borderRadius: "3px",
-              transition: "width 0.3s ease",
-            }}
+            className="h-full rounded-full bg-primary transition-[width] duration-300"
+            style={{ width: `${overallPct}%` }}
           />
         </div>
-        <div style={{ fontSize: "11px", color: "var(--color-text-secondary)", textAlign: "right" }}>
+        <div className="text-right text-[11px] text-text-secondary">
           {formatSize(currentMb)} / {formatSize(totalMb)} ({overallPct}%)
         </div>
       </div>
 
       {/* Individual image progress */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+      <div className="flex flex-col gap-2.5">
         {pulls.map((pull, i) => {
           const pct = pull.total > 0 ? Math.round((pull.current / pull.total) * 100) : 0;
           const isDone = pull.status === "done";
 
           return (
-            <div key={i} style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <span style={{ fontSize: "12px", flexShrink: 0, color: isDone ? "var(--color-success)" : "var(--color-text)" }}>
-                {isDone ? "✅" : pull.status === "error" ? "❌" : "⟳"}
+            <div key={i} className="flex items-center gap-2.5">
+              <span className={`shrink-0 ${isDone ? "text-success" : pull.status === "error" ? "text-error" : "text-text"}`}>
+                {isDone ? <Icon name="checkCircle" size={14} /> : pull.status === "error" ? <Icon name="xCircle" size={14} /> : <Icon name="refreshCw" size={14} className="animate-spin" />}
               </span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: "12px", marginBottom: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <div className="min-w-0 flex-1">
+                <div className="mb-0.5 overflow-hidden text-xs text-ellipsis whitespace-nowrap">
                   {pull.image}
                 </div>
-                <div
-                  style={{
-                    height: "4px",
-                    backgroundColor: "var(--color-border)",
-                    borderRadius: "2px",
-                    overflow: "hidden",
-                  }}
-                >
+                <div className="h-1 overflow-hidden rounded-full bg-border">
                   <div
-                    style={{
-                      height: "100%",
-                      width: isDone ? "100%" : `${pct}%`,
-                      backgroundColor: isDone ? "var(--color-success)" : "var(--color-primary)",
-                      borderRadius: "2px",
-                      transition: "width 0.3s ease",
-                    }}
+                    className={`h-full rounded-full transition-[width] duration-300 ${
+                      isDone ? "bg-success" : "bg-primary"
+                    }`}
+                    style={{ width: isDone ? "100%" : `${pct}%` }}
                   />
                 </div>
               </div>
-              <span style={{ fontSize: "11px", color: "var(--color-text-secondary)", flexShrink: 0, width: "80px", textAlign: "right" }}>
-                {isDone ? "✅ Done" : `${formatSize(pull.current)}/${formatSize(pull.total)}`}
+              <span className="w-20 shrink-0 text-right text-[11px] text-text-secondary">
+                {isDone ? <><Icon name="checkCircle" size={12} className="text-success" /> Done</> : `${formatSize(pull.current)}/${formatSize(pull.total)}`}
               </span>
             </div>
           );

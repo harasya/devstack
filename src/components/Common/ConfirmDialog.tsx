@@ -1,3 +1,5 @@
+import Icon from "@/components/Common/Icon";
+
 interface ConfirmDialogProps {
   title: string;
   message: string;
@@ -19,95 +21,42 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  const confirmColor =
+  const confirmClass =
     variant === "danger"
-      ? "var(--color-error)"
+      ? "bg-error hover:brightness-110"
       : variant === "warning"
-      ? "var(--color-warning)"
-      : "var(--color-primary)";
+        ? "bg-warning hover:brightness-110"
+        : "bg-primary hover:brightness-110";
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        backgroundColor: "rgba(0,0,0,0.5)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 1000,
-      }}
-    >
-      <div
-        style={{
-          backgroundColor: "var(--color-card)",
-          borderRadius: "12px",
-          padding: "24px",
-          width: "420px",
-          maxWidth: "90vw",
-          boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
-        }}
-      >
-        <div style={{ fontSize: "16px", fontWeight: 600, marginBottom: "12px" }}>
-          ⚠ {title}
+    <div className="modal-overlay">
+      <div className="modal w-[420px] max-w-[90vw] p-6">
+        <div className="mb-3 text-base font-semibold flex items-center gap-2">
+          <Icon name="alertTriangle" size={18} /> {title}
         </div>
-        <div style={{ fontSize: "14px", color: "var(--color-text-secondary)", marginBottom: "16px" }}>
+        <div className="mb-4 text-sm text-text-secondary">
           {message}
         </div>
         {items && (
-          <div
-            style={{
-              border: "1px solid var(--color-border)",
-              borderRadius: "8px",
-              padding: "12px",
-              marginBottom: "16px",
-              fontSize: "13px",
-            }}
-          >
+          <div className="mb-4 rounded-lg border border-border p-3 text-[13px]">
             {items.map((item, i) => (
               <label
                 key={i}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  padding: "4px 0",
-                  cursor: "pointer",
-                }}
+                className="flex cursor-pointer items-center gap-2 py-1"
               >
-                <input type="checkbox" defaultChecked={item.checked} />
+                <input type="checkbox" defaultChecked={item.checked} className="accent-primary" />
                 <span>{item.label}</span>
               </label>
             ))}
           </div>
         )}
-        <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
-          <button
-            onClick={onCancel}
-            style={{
-              padding: "8px 16px",
-              borderRadius: "8px",
-              border: "1px solid var(--color-border)",
-              background: "transparent",
-              color: "var(--color-text)",
-              cursor: "pointer",
-              fontSize: "13px",
-            }}
-          >
+        <div className="flex justify-end gap-2">
+          <button onClick={onCancel} className="btn px-4 py-2 text-[13px]">
             {cancelLabel}
           </button>
           <button
             onClick={onConfirm}
-            style={{
-              padding: "8px 16px",
-              borderRadius: "8px",
-              border: "none",
-              backgroundColor: confirmColor,
-              color: "#fff",
-              cursor: "pointer",
-              fontSize: "13px",
-              fontWeight: 600,
-            }}
+            className={`btn border-transparent px-4 py-2 text-[13px] font-semibold text-white ${confirmClass}`}
           >
             {confirmLabel}
           </button>

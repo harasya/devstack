@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# GUI apps get a minimal PATH from launchd — add Homebrew & common bins
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+
 log() { echo "[devstack] $*"; }
 
 OS="$(uname -s)"

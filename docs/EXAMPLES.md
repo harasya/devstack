@@ -176,3 +176,59 @@ Log filter bisa pilih:
 - `All Services` — campur, tag `[project]`
 - `Project: my-laravel-app` — hanya project A
 - `Service: Apache` — semua project, service Apache
+
+### Deploy to VPS
+
+```bash
+# Via UI:
+# 1. Buka Deploy page (Cmd+4)
+# 2. Isi VPS config (host, user, SSH key, remote dir)
+# 3. Klik "Test Connection"
+# 4. Pilih project → klik "Deploy"
+
+# What happens:
+ssh -i ~/.ssh/id_rsa root@your-server.com mkdir -p /opt/devstack/my-app
+rsync -avz --exclude .git --exclude node_modules ~/Devstack/projects/my-app/ root@your-server.com:/opt/devstack/my-app/
+ssh root@your-server.com "cd /opt/devstack/my-app && docker-compose up -d --build"
+```
+
+### Database Management
+
+```
+DatabasePage (Cmd+3):
+├── MySQL :3307 ●
+│   ├── my_laravel_app (8 tables, 12 MB)
+│   ├── my_wordpress  (12 tables, 24 MB)
+│   └── + New Database
+│
+├── Query Runner
+│   └── SELECT * FROM users WHERE id = 1
+│   └── Results table with columns + rows
+│
+└── Drop database (with confirmation)
+```
+
+### Project Templates
+
+```
+AddProjectModal:
+├── Local folder   (existing project)
+├── Git URL        (clone from remote)
+└── Template       (scaffold new project)
+    ├── ⚡ Laravel    (PHP 8.2 · MySQL · Redis)
+    ├── 🔵 WordPress (PHP 8.2 · MySQL · Apache)
+    └── ▲ Next.js    (Node.js 20 · MongoDB · Nginx)
+```
+
+### PHP Extensions (Pro)
+
+```
+Settings → PHP Extensions:
+├── Load available extensions (30+)
+├── Toggle on/off per extension
+│   ├── ✅ redis      (built-in)
+│   ├── ✅ imagick    [EXT]
+│   ├── ❌ xdebug     [EXT]
+│   └── ❌ memcached  [EXT]
+└── "Apply Changes" rebuilds PHP container
+```
