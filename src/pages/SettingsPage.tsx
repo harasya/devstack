@@ -41,12 +41,57 @@ export default function SettingsPage() {
   const [phpExtLoading, setPhpExtLoading] = useState(false);
   const [port80Enabled, setPort80Enabled] = useState(false);
 
+  // VS Code Extension auto-deploy
+  const [vscodePat, setVscodePat] = useState("");
+  const [patMsg, setPatMsg] = useState("");
+  const [extBuilding, setExtBuilding] = useState(false);
+  const [extPublishing, setExtPublishing] = useState(false);
+  const [extOutput, setExtOutput] = useState("");
+
   useEffect(() => {
+    api.getVscodePat().then(setVscodePat).catch(() => {});
     api.getPort80Enabled().then(setPort80Enabled).catch(() => {});
     api.dnsStatus().then(setDnsStatus).catch(() => setDnsStatus("Not configured"));
     api.licenseStatus().then((l) => setLicenseInfo(l.tier)).catch(() => setLicenseInfo("free"));
     fetchMutagenStatus();
   }, []);
+
+  // VS Code Extension handlers
+  const handleSavePat = async () => {
+    try {
+      await api.setVscodePat(vscodePat);
+      setPatMsg("PAT tersimpan!");
+      setTimeout(() => setPatMsg(""), 3000);
+    } catch (e) {
+      setPatMsg(`Error: ${e}`);
+    }
+  };
+
+  const handleBuildExt = async () => {
+    setExtBuilding(true);
+    setExtOutput("");
+    try {
+      const result = await api.buildExtension();
+      setExtOutput(result);
+    } catch (e) {
+      setExtOutput(`Error: ${e}`);
+    } finally {
+      setExtBuilding(false);
+    }
+  };
+
+  const handlePublishExt = async () => {
+    setExtPublishing(true);
+    setExtOutput("");
+    try {
+      const result = await api.publishExtension();
+      setExtOutput(result);
+    } catch (e) {
+      setExtOutput(`Error: ${e}`);
+    } finally {
+      setExtPublishing(false);
+    }
+  };
 
   return (
     <div className="w-full">
@@ -407,6 +452,58 @@ export default function SettingsPage() {
           <div className="py-3 text-xs text-text-secondary">
             Click "Load Extensions" to see available PHP extensions.
           </div>
+        )}
+      </Section>
+
+      <Section title="VS Code Extension">
+        <SettingRow label="Publisher">
+          <span className="text-[13px] text-text-secondary">harasya</span>
+        </SettingRow>
+        <SettingRow label="Extension">
+          <span className="text-[13px] text-text-secondary">AI Profiles for Devstack</span>
+        </SettingRow>
+        <SettingRow label="Registry">
+          <span className="text-[13px] text-text-secondary">open-vsx.org</span>
+        </SettingRow>
+        <div className="border-b border-border py-3 text-[13px]">
+          <div className="font-medium mb-1">Open VSX Token</div>
+          <div className="text-[11px] text-text-secondary mb-2">
+            Buat token di <a className="text-primary underline" href="https://open-vsx.org/user-settings/tokens" target="_blank">open-vsx.org/user-settings/tokens</a>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="password"
+              className="input flex-1 font-mono text-xs"
+              placeholder="token-xxxx..."
+              value={vscodePat}
+              onChange={(e) => setVscodePat(e.target.value)}
+            />
+            <button className="btn btn-primary text-xs" onClick={handleSavePat} disabled={!vscodePat}>
+              Simpan
+            </button>
+          </div>
+          {patMsg && <div className="text-xs text-success mt-1">{patMsg}</div>}
+        </div>
+        <div className="flex items-center gap-3 pt-3">
+          <button
+            className="btn"
+            onClick={handleBuildExt}
+            disabled={extBuilding}
+          >
+            {extBuilding ? "⏳ Building..." : "🔧 Build VSIX"}
+          </button>
+          <button
+            className="btn btn-primary"
+            onClick={handlePublishExt}
+            disabled={extPublishing}
+          >
+            {extPublishing ? "⏳ Publishing..." : "🚀 Build & Publish ke Open VSX"}
+          </button>
+        </div>
+        {extOutput && (
+          <pre className="mt-3 rounded-md bg-black/10 p-3 text-[11px] leading-relaxed overflow-auto max-h-[200px] whitespace-pre-wrap">
+            {extOutput}
+          </pre>
         )}
       </Section>
 

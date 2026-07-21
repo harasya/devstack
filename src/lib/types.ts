@@ -116,6 +116,19 @@ export interface ResourcePoint {
 
 // ========== AI Profiles ==========
 
+export interface ModelInfo {
+  id: string;
+  provider_id: string;
+  name: string;
+  family: string;
+  status: string;
+  cost_input: number;
+  cost_output: number;
+  context: number | null;
+  input_limit: number | null;
+  output_limit: number | null;
+}
+
 export interface AiProfile {
   id: string;
   name: string;

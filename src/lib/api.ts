@@ -18,6 +18,7 @@ import type {
   VaultEntry,
   VaultStatus,
   OpenCodeData,
+  ModelInfo,
 } from "@/lib/types";
 
 // Podman
@@ -268,6 +269,10 @@ export async function applyPhpExtensions(extensions: string[]): Promise<string> 
 }
 
 // ========== AI Profiles ==========
+export async function fetchModels(): Promise<ModelInfo[]> {
+  return invoke("fetch_models");
+}
+
 export async function listProfiles(): Promise<AiProfile[]> {
   return invoke("list_profiles");
 }
@@ -367,6 +372,23 @@ export async function stopLogStreaming(): Promise<string> {
 // Proxy
 export async function proxyInfo(): Promise<{ port: number; running: boolean }> {
   return invoke("proxy_info");
+}
+
+// VS Code Extension auto-deploy
+export async function getVscodePat(): Promise<string> {
+  return invoke("get_vscode_pat");
+}
+
+export async function setVscodePat(pat: string): Promise<string> {
+  return invoke("set_vscode_pat", { pat });
+}
+
+export async function buildExtension(): Promise<string> {
+  return invoke("build_extension");
+}
+
+export async function publishExtension(): Promise<string> {
+  return invoke("publish_extension");
 }
 
 // Editors

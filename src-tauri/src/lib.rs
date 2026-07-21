@@ -4,7 +4,7 @@ mod notifications;
 mod services;
 
 use commands::podman::{start_all, stop_all, restart_all, get_status, ensure_podman_machine};
-use commands::settings::{toggle_port_80, get_port_80_enabled, SettingsState};
+use commands::settings::{toggle_port_80, get_port_80_enabled, get_vscode_pat, set_vscode_pat, build_extension, publish_extension, SettingsState};
 use commands::editors::{detect_editors, open_in_editor};
 use commands::project::{add_project, remove_project, list_projects, scaffold_project, update_project, start_project, stop_project, restart_project, get_project_port, project_health, proxy_info};
 use commands::port::{list_ports, set_port, check_conflicts};
@@ -19,7 +19,7 @@ use commands::resources::get_resource_history;
 use commands::phpext::{list_php_extensions, toggle_php_extension, apply_php_extensions};
 use commands::database::{list_db_servers, list_db_tables, create_database, drop_database, run_query, export_database, import_database};
 use commands::cert::{install_cert_ca, create_cert, enable_https, disable_https, cert_status};
-use commands::ai_profiles::{list_profiles, add_profile, update_profile, delete_profile, launch_opencode, scan_configs, import_all_from_opencode};
+use commands::ai_profiles::{list_profiles, add_profile, update_profile, delete_profile, launch_opencode, scan_configs, import_all_from_opencode, fetch_models};
 use commands::opencode_editor::{read_opencode_data, save_opencode_data};
 use commands::vault::{vault_status, vault_unlock, vault_lock, vault_list_entries, vault_get_entry, vault_save_entry, vault_delete_entry, vault_export, vault_import, vault_list_backups, vault_change_password, VaultState};
 use services::logs::LogStreamState;
@@ -170,6 +170,7 @@ pub fn run() {
             read_opencode_data,
             save_opencode_data,
             import_all_from_opencode,
+            fetch_models,
             vault_status,
             vault_unlock,
             vault_lock,
@@ -183,6 +184,10 @@ pub fn run() {
             vault_change_password,
             toggle_port_80,
             get_port_80_enabled,
+            get_vscode_pat,
+            set_vscode_pat,
+            build_extension,
+            publish_extension,
             detect_editors,
             open_in_editor,
         ])

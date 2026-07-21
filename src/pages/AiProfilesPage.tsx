@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import * as api from "@/lib/api";
-import type { AiProfile, DetectedConfig } from "@/lib/types";
+import type { AiProfile, ModelInfo } from "@/lib/types";
 import { PROVIDER_OPTIONS } from "@/lib/types";
+import { getModelPrice, modelContextLabel } from "@/lib/pricing";
 import Icon from "@/components/Common/Icon";
 import OpenCodeConfigModal from "@/components/AiProfiles/OpenCodeConfigModal";
+import { toastSuccess, toastError } from "@/lib/toast";
 
 function generateId(): string {
   return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -33,6 +35,17 @@ function timeAgo(ts: number | undefined): string {
   return `${Math.floor(sec / 86400)}h`;
 }
 
+/** Render price badge for a model ID */
+function ModelPriceBadge({ modelId }: { modelId: string }) {
+  const price = getModelPrice(modelId);
+  if (!price) return null;
+  return (
+    <span className="text-[10px] text-text-secondary ml-1">
+      ${price.inputPrice.toFixed(2)}/${price.outputPrice.toFixed(2)} • {modelContextLabel(price.contextWindow)}
+    </span>
+  );
+}
+
 export default function AiProfilesPage() {
   const [profiles, setProfiles] = useState<AiProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,9 +53,7 @@ export default function AiProfilesPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [editingProfile, setEditingProfile] = useState<AiProfile | null>(null);
-  const [showScan, setShowScan] = useState(false);
-  const [configs, setConfigs] = useState<DetectedConfig[]>([]);
-  const [scanning, setScanning] = useState(false);
+  // scan removed
   const [launchMsg, setLaunchMsg] = useState<string | null>(null);
   const [showApiKey, setShowApiKey] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
@@ -50,8 +61,11 @@ export default function AiProfilesPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const p = await api.listProfiles();
+      const p = await api.importAllFromOpencode();
       setProfiles(p);
+      toastSuccess(`${p.length} profile dimuat`);
+    } catch (e) {
+      toastError("Gagal memuat profile", String(e));
     } finally {
       setLoading(false);
     }
@@ -71,8 +85,9 @@ export default function AiProfilesPage() {
   const selected = profiles.find((p) => p.id === selectedId) ?? null;
   const filtered = profiles.filter((p) =>
     !search || p.name.toLowerCase().includes(search.toLowerCase()) ||
-    p.model_name?.toLowerCase().includes(search.toLowerCase()) ||
-    p.provider?.toLowerCase().includes(search.toLowerCase())
+    (p.model_name || "").toLowerCase().includes(search.toLowerCase()) ||
+    p.provider?.toLowerCase().includes(search.toLowerCase()) ||
+    (p.models || []).some(m => m.toLowerCase().includes(search.toLowerCase()))
   );
 
   const handleSave = async (profile: AiProfile) => {
@@ -103,17 +118,6 @@ export default function AiProfilesPage() {
     }
   };
 
-  const handleScan = async () => {
-    setScanning(true);
-    try {
-      const found = await api.scanConfigs();
-      setConfigs(found);
-      setShowScan(true);
-    } finally {
-      setScanning(false);
-    }
-  };
-
   const handleImportAll = async () => {
     try {
       const updated = await api.importAllFromOpencode();
@@ -121,19 +125,6 @@ export default function AiProfilesPage() {
     } catch (e) {
       console.error("Import all failed:", e);
     }
-  };
-
-  const handleImportConfig = async (config: DetectedConfig) => {
-    await api.addProfile({
-      id: generateId(),
-      name: config.name,
-      provider: config.provider ?? config.provider_name,
-      api_key: config.api_key,
-      model_id: config.model_id ?? "",
-      model_name: config.model_name ?? config.model_id?.split("/").pop() ?? "Unknown",
-      created_at: Date.now(),
-    });
-    await load();
   };
 
   return (
@@ -151,9 +142,9 @@ export default function AiProfilesPage() {
         />
         <div className="flex gap-2">
           <button className="btn btn-primary flex-1" onClick={() => { setEditingProfile(null); setShowForm(true); }}>+ Baru</button>
-          <button className="btn flex-1" onClick={handleScan} disabled={scanning}>{scanning ? "..." : "Scan"}</button>
           <button className="btn btn-ghost px-2" onClick={() => setShowConfig(true)} title="OpenCode Config"><Icon name="code" size={16} /></button>
           <button className="btn btn-ghost px-2" onClick={handleImportAll} title="Import Semua dari opencode"><Icon name="download" size={16} /></button>
+          <button className="btn btn-ghost px-2" onClick={load} title="Refresh profiles"><Icon name="refreshCw" size={16} /></button>
         </div>
         <div className="flex-1 overflow-y-auto space-y-1">
           {loading ? (
@@ -171,7 +162,7 @@ export default function AiProfilesPage() {
               <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: providerColor(p.provider) }} />
               <div className="flex-1 min-w-0">
                 <div className="truncate font-medium">{p.name}</div>
-                <div className="truncate opacity-65">{p.model_name}</div>
+                <div className="truncate opacity-65">{p.model_name || (p.models?.[0]?.split("/").pop()) || ""}</div>
               </div>
               {p.last_used && <span className="text-[10px] opacity-50 flex-shrink-0">{timeAgo(p.last_used)}</span>}
             </button>
@@ -216,31 +207,48 @@ export default function AiProfilesPage() {
                     <div className="flex-1 max-w-[280px]">
                       {selected.models && selected.models.length > 0 && (
                         <div className="flex flex-wrap gap-1 mb-1.5">
-                          {selected.models.map((m) => (
-                            <span key={m} className="inline-flex items-center gap-1 badge badge-primary text-[10px]">
-                              {m}
-                              <button className="cursor-pointer hover:text-error" onClick={async () => {
-                                const updated = selected.models!.filter((x) => x !== m);
-                                const newModelId = updated[0] || "";
-                                try {
-                                  await api.updateProfile({ ...selected, model_id: newModelId, model_name: newModelId.split("/").pop() || newModelId, models: updated.length > 0 ? updated : undefined });
-                                  await load();
-                                } catch {}
-                              }}>
-                                <Icon name="x" size={10} />
-                              </button>
-                            </span>
-                          ))}
+                          {selected.models.map((m) => {
+                            const price = getModelPrice(m);
+                            return (
+                              <span key={m} className="inline-flex items-center gap-1 badge badge-primary text-[10px]">
+                                {m}
+                                {price && <span className="text-[9px] opacity-60">${price.inputPrice.toFixed(2)}/{price.outputPrice.toFixed(2)}</span>}
+                                <button className="cursor-pointer hover:text-error" onClick={async () => {
+                                  const updated = selected.models!.filter((x) => x !== m);
+                                  const newModelId = updated[0] || "";
+                                  try {
+                                    await api.updateProfile({
+                                      ...selected,
+                                      model_id: newModelId,
+                                      model_name: newModelId.split("/").pop() || newModelId,
+                                      models: updated.length > 0 ? updated : undefined,
+                                    });
+                                    await load();
+                                  } catch {}
+                                }}>
+                                  <Icon name="x" size={10} />
+                                </button>
+                              </span>
+                            );
+                          })}
                         </div>
                       )}
                       {(!selected.models || selected.models.length === 0) && (
-                        <div className="text-[11px] text-text-secondary mb-1.5">{selected.model_id || "(default)"}</div>
+                        <div className="text-[11px] text-text-secondary mb-1.5">
+                          {selected.model_id || "(default)"}
+                          {selected.model_id && <ModelPriceBadge modelId={selected.model_id} />}
+                        </div>
                       )}
                       <ModelAddInput
                         provider={selected.provider}
                         onAdd={async (fullModelId) => {
                           const updated = [...(selected.models ?? []), fullModelId];
-                          await api.updateProfile({ ...selected, model_id: fullModelId, model_name: fullModelId.split("/").pop() || fullModelId, models: updated });
+                          await api.updateProfile({
+                            ...selected,
+                            model_id: fullModelId,
+                            model_name: fullModelId.split("/").pop() || fullModelId,
+                            models: updated,
+                          });
                           await load();
                         }}
                       />
@@ -285,15 +293,6 @@ export default function AiProfilesPage() {
           onClose={() => { setShowForm(false); setEditingProfile(null); }}
         />
       )}
-
-      {showScan && (
-        <ScanModal
-          configs={configs}
-          onImport={handleImportConfig}
-          onClose={() => { setShowScan(false); setConfigs([]); }}
-        />
-      )}
-
       <OpenCodeConfigModal
         isOpen={showConfig}
         onClose={() => setShowConfig(false)}
@@ -316,6 +315,17 @@ function ProfileForm({ profile, onSave, onClose }: {
   const [notes, setNotes] = useState(profile?.notes ?? "");
   const [customName, setCustomName] = useState(profile?.custom_provider_name ?? "");
   const [customEnv, setCustomEnv] = useState(profile?.custom_env_var_name ?? "");
+  const [allModels, setAllModels] = useState<ModelInfo[]>([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
+
+  // Load model catalog from opencode
+  useEffect(() => {
+    setModelsLoading(true);
+    api.fetchModels()
+      .then(setAllModels)
+      .catch(() => {}) // silent fail — fallback ke manual input
+      .finally(() => setModelsLoading(false));
+  }, []);
 
   const addModel = (m: string) => {
     if (!m || modelList.includes(m)) return;
@@ -344,14 +354,19 @@ function ProfileForm({ profile, onSave, onClose }: {
     });
   };
 
+  // Filter models for selected provider
+  const filteredModels = allModels.filter(
+    (m) => m.provider_id === provider && m.status === "available"
+  );
+
   return (
     <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal w-[500px] max-w-[90vw] p-6">
+      <div className="modal w-[560px] max-w-[90vw] p-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold">{profile ? "Edit Profile" : "Profile Baru"}</h2>
           <button onClick={onClose} className="text-text-secondary hover:text-text cursor-pointer"><Icon name="x" size={18} /></button>
         </div>
-        <div className="space-y-3 text-sm">
+        <div className="space-y-3 text-sm max-h-[60vh] overflow-y-auto pr-1">
           <div>
             <label className="label">Nama Profile</label>
             <input className="input w-full" value={name} onChange={(e) => setName(e.target.value)} placeholder="My Profile" />
@@ -382,21 +397,52 @@ function ProfileForm({ profile, onSave, onClose }: {
             <label className="label">Models</label>
             {modelList.length > 0 && (
               <div className="flex flex-wrap gap-1 mb-1.5">
-                {modelList.map((m) => (
-                  <span key={m} className="inline-flex items-center gap-1 badge badge-primary text-[10px]">
-                    {m}
-                    <button className="cursor-pointer hover:text-error" onClick={() => removeModel(m)}>
-                      <Icon name="x" size={10} />
+                {modelList.map((m) => {
+                  const price = getModelPrice(m);
+                  return (
+                    <span key={m} className="inline-flex items-center gap-1 badge badge-primary text-[10px]">
+                      {m}
+                      {price && <span className="text-[9px] opacity-60">${price.inputPrice.toFixed(2)}/{price.outputPrice.toFixed(2)}</span>}
+                      <button className="cursor-pointer hover:text-error" onClick={() => removeModel(m)}>
+                        <Icon name="x" size={10} />
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+            {modelsLoading ? (
+              <div className="text-[11px] text-text-secondary py-1">Memuat model...</div>
+            ) : filteredModels.length > 0 ? (
+              <div className="flex flex-wrap gap-1 mb-1.5 max-h-[120px] overflow-y-auto">
+                {filteredModels.map((m) => {
+                  const fullId = `${m.provider_id}/${m.id}`;
+                  const isSelected = modelList.includes(fullId);
+                  const price = getModelPrice(fullId);
+                  return (
+                    <button
+                      key={m.id}
+                      onClick={() => isSelected ? removeModel(fullId) : addModel(fullId)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] border transition-colors ${
+                        isSelected
+                          ? "bg-primary/20 border-primary text-primary"
+                          : "border-border text-text-secondary hover:border-primary hover:text-text"
+                      }`}
+                    >
+                      {m.name || m.id}
+                      {price && <span className="opacity-50">${price.inputPrice.toFixed(2)}</span>}
                     </button>
-                  </span>
-                ))}
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-[11px] text-text-secondary mb-1">
+                {allModels.length > 0 ? `Tidak ada model tersedia untuk ${provider}` : "Jalankan `opencode models` untuk melihat daftar model"}
               </div>
             )}
             <ModelAddInput
               provider={provider}
-              onAdd={async (fullId) => {
-                addModel(fullId);
-              }}
+              onAdd={async (fullId) => { addModel(fullId); }}
             />
           </div>
           <div>
@@ -413,47 +459,6 @@ function ProfileForm({ profile, onSave, onClose }: {
           <button className="btn btn-primary" onClick={handleSubmit} disabled={!name || !apiKey}>
             {profile ? "Simpan" : "Buat Profile"}
           </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ScanModal({ configs, onImport, onClose }: {
-  configs: DetectedConfig[];
-  onImport: (c: DetectedConfig) => void;
-  onClose: () => void;
-}) {
-  return (
-    <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal w-[540px] max-w-[90vw] p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold">Scan Konfigurasi</h2>
-          <button onClick={onClose} className="text-text-secondary hover:text-text cursor-pointer"><Icon name="x" size={18} /></button>
-        </div>
-        {configs.length === 0 ? (
-          <div className="empty-state py-8">
-            <p className="text-text-secondary">Tidak ditemukan konfigurasi opencode.</p>
-          </div>
-        ) : (
-          <div className="space-y-2 max-h-[400px] overflow-y-auto">
-            <p className="text-xs text-text-secondary mb-2">Ditemukan {configs.length} konfigurasi:</p>
-            {configs.map((c) => (
-              <div key={c.id} className="card p-3 flex items-center justify-between">
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium truncate">{c.name}</div>
-                  <div className="text-[11px] text-text-secondary truncate">{c.source}</div>
-                  {c.mcp_servers.length > 0 && (
-                    <div className="text-[10px] text-text-secondary mt-1">MCP: {c.mcp_servers.join(", ")}</div>
-                  )}
-                </div>
-                <button className="btn btn-primary ml-2" onClick={() => onImport(c)}>Import</button>
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="flex justify-end mt-4">
-          <button className="btn" onClick={onClose}>Tutup</button>
         </div>
       </div>
     </div>

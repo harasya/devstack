@@ -58,7 +58,23 @@ fn read_profiles() -> Vec<AiProfile> {
     if content.trim().is_empty() || content.trim() == "[]" {
         return vec![];
     }
-    serde_json::from_str(&content).unwrap_or_default()
+    let mut profiles: Vec<AiProfile> = serde_json::from_str(&content).unwrap_or_default();
+    // Backward compat: migrate old profiles that have model_id but no models
+    let mut changed = false;
+    for p in &mut profiles {
+        if p.models.is_none() && !p.model_id.is_empty() {
+            p.models = Some(vec![p.model_id.clone()]);
+            changed = true;
+        }
+        if p.models.is_none() {
+            p.models = Some(vec![]);
+            changed = true;
+        }
+    }
+    if changed {
+        let _ = write_profiles(&profiles);
+    }
+    profiles
 }
 
 fn write_profiles(profiles: &[AiProfile]) -> Result<(), String> {
@@ -360,6 +376,96 @@ pub fn import_all_from_opencode() -> Result<Vec<AiProfile>, String> {
     }
 
     Ok(profiles)
+}
+
+// ── Model Info ─────────────────────────────────────────────────────────────
+// Fetches available models from `opencode models --verbose` command.
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct ModelInfo {
+    pub id: String,
+    pub provider_id: String,
+    pub name: String,
+    pub family: String,
+    pub status: String,
+    pub cost_input: f64,
+    pub cost_output: f64,
+    pub context: Option<u64>,
+    pub input_limit: Option<u64>,
+    pub output_limit: Option<u64>,
+}
+
+#[tauri::command]
+pub fn fetch_models() -> Result<Vec<ModelInfo>, String> {
+    // Cari binary opencode di beberapa lokasi umum
+    let candidates = [
+        "/opt/homebrew/bin/opencode",
+        "/usr/local/bin/opencode",
+        "/usr/bin/opencode",
+    ];
+
+    let opencode_path = candidates
+        .iter()
+        .find(|p| std::path::Path::new(p).exists())
+        .ok_or_else(|| "opencode binary not found".to_string())?;
+
+    let output = Command::new(opencode_path)
+        .args(["models", "--verbose"])
+        .output()
+        .map_err(|e| format!("Failed to run opencode models: {}", e))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("opencode models failed: {}", stderr));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let mut models: Vec<ModelInfo> = Vec::new();
+
+    for line in stdout.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        // opencode models --verbose outputs JSON-per-line
+        if let Ok(val) = serde_json::from_str::<serde_json::Value>(line) {
+            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let provider_id = val.get("providerID").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let name = val.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let family = val.get("family").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let status = val.get("status").and_then(|v| v.as_str()).unwrap_or("").to_string();
+
+            let cost_input = val
+                .get("cost")
+                .and_then(|c| c.get("input"))
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.0);
+            let cost_output = val
+                .get("cost")
+                .and_then(|c| c.get("output"))
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.0);
+
+            let context = val.get("limit").and_then(|l| l.get("context")).and_then(|v| v.as_u64());
+            let input_limit = val.get("limit").and_then(|l| l.get("input")).and_then(|v| v.as_u64());
+            let output_limit = val.get("limit").and_then(|l| l.get("output")).and_then(|v| v.as_u64());
+
+            models.push(ModelInfo {
+                id,
+                provider_id,
+                name,
+                family,
+                status,
+                cost_input,
+                cost_output,
+                context,
+                input_limit,
+                output_limit,
+            });
+        }
+    }
+
+    Ok(models)
 }
 
 fn parse_config_file(path: &PathBuf) -> Option<DetectedConfig> {

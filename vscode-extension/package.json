@@ -1,0 +1,158 @@
+{
+  "activationEvents": [
+    "onView:aiProfilesWebview",
+    "onCommand:ai-profiles.selectAndLaunch",
+    "onCommand:ai-profiles.createProfile",
+    "onCommand:ai-profiles.editProfile",
+    "onCommand:ai-profiles.deleteProfile",
+    "onCommand:ai-profiles.importConfigs",
+    "onCommand:ai-profiles.refresh",
+    "onCommand:ai-profiles.openConfigEditor"
+  ],
+  "categories": [
+    "Other"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "ai-profiles.launchProfile",
+        "icon": "$(run)",
+        "title": "Launch"
+      },
+      {
+        "command": "ai-profiles.selectAndLaunch",
+        "title": "AI Profiles: Pilih Profile & Launch"
+      },
+      {
+        "command": "ai-profiles.createProfile",
+        "icon": "$(add)",
+        "title": "AI Profiles: Buat Profile Baru"
+      },
+      {
+        "command": "ai-profiles.editProfile",
+        "icon": "$(edit)",
+        "title": "AI Profiles: Edit Profile"
+      },
+      {
+        "command": "ai-profiles.deleteProfile",
+        "icon": "$(close)",
+        "title": "AI Profiles: Hapus Profile"
+      },
+      {
+        "command": "ai-profiles.importConfigs",
+        "icon": "$(cloud-download)",
+        "title": "AI Profiles: Scan & Import Config"
+      },
+      {
+        "command": "ai-profiles.refresh",
+        "icon": "$(refresh)",
+        "title": "AI Profiles: Refresh"
+      },
+      {
+        "command": "ai-profiles.openConfigEditor",
+        "icon": "$(settings-gear)",
+        "title": "AI Profiles: OpenCode Config Editor"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "ai-profiles.launchProfile",
+          "when": "false"
+        },
+        {
+          "command": "ai-profiles.selectAndLaunch",
+          "when": "true"
+        },
+        {
+          "command": "ai-profiles.createProfile",
+          "when": "true"
+        },
+        {
+          "command": "ai-profiles.editProfile",
+          "when": "true"
+        },
+        {
+          "command": "ai-profiles.deleteProfile",
+          "when": "true"
+        },
+        {
+          "command": "ai-profiles.importConfigs",
+          "when": "true"
+        },
+        {
+          "command": "ai-profiles.refresh",
+          "when": "true"
+        },
+        {
+          "command": "ai-profiles.openConfigEditor",
+          "when": "true"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "ai-profiles.createProfile",
+          "group": "navigation",
+          "when": "view == aiProfilesWebview"
+        },
+        {
+          "command": "ai-profiles.importConfigs",
+          "group": "navigation",
+          "when": "view == aiProfilesWebview"
+        },
+        {
+          "command": "ai-profiles.openConfigEditor",
+          "group": "navigation",
+          "when": "view == aiProfilesWebview"
+        },
+        {
+          "command": "ai-profiles.refresh",
+          "group": "navigation",
+          "when": "view == aiProfilesWebview"
+        }
+      ]
+    },
+    "views": {
+      "aiProfilesContainer": [
+        {
+          "id": "aiProfilesWebview",
+          "name": "Profiles",
+          "type": "webview"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "icon": "resources/icon.svg",
+          "id": "aiProfilesContainer",
+          "title": "AI Profiles"
+        }
+      ]
+    }
+  },
+  "description": "Manage AI profiles and launch opencode with different configurations. Part of Devstack.",
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0"
+  },
+  "displayName": "AI Profiles for Devstack",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "license": "MIT",
+  "main": "./out/extension.js",
+  "name": "ai-profiles",
+  "publisher": "harasya",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/harasya/devstack"
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "vscode:prepublish": "npm run compile",
+    "watch": "tsc -watch -p ./"
+  },
+  "version": "1.0.44"
+}
