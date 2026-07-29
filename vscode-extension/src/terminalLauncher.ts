@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { Profile, primaryModelId, projectPathOf, apiKeyOf, customProviderNameOf } from "./types";
+import { Profile, primaryModelId, projectPathOf, apiKeyOf, customProviderNameOf, cavemanLevel, CAVEMAN_INSTRUCTIONS, fallbackProfilesOf, rtkEnabledOf } from "./types";
 import { buildEnvVarCommand } from "./configGenerator";
 
 function defaultModelForProvider(provider: string): string {
@@ -19,7 +19,7 @@ function defaultModelForProvider(provider: string): string {
   return "";
 }
 
-function readGlobalConfig(): any {
+function readGlobalConfig(): Record<string, unknown> {
   try {
     const cfgPath = path.join(os.homedir(), ".config", "opencode", "opencode.jsonc");
     const txt = fs.readFileSync(cfgPath, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -44,14 +44,14 @@ function applyOpencodeGoKey(profile: Profile): void {
   const key = apiKeyOf(profile);
   if (!key) return;
   try {
-    let auth: Record<string, any> = {};
+    let auth: Record<string, unknown> = {};
     if (fs.existsSync(OPENCODE_AUTH_PATH)) {
       auth = JSON.parse(fs.readFileSync(OPENCODE_AUTH_PATH, "utf8"));
     }
     if (!auth["opencode-go"] || typeof auth["opencode-go"] !== "object") {
       auth["opencode-go"] = { type: "api" };
     }
-    auth["opencode-go"].key = key;
+    (auth["opencode-go"] as Record<string, unknown>).key = key;
     fs.writeFileSync(OPENCODE_AUTH_PATH, JSON.stringify(auth, null, 2), "utf-8");
   } catch (e) {
     console.error("Failed to apply opencode-go key:", e);
@@ -82,11 +82,13 @@ function writeRunConfig(profile: Profile, model: string): string {
   if (profile.provider === "opencode-go") {
     // built-in key swap + preserve global provider config (baseURL, models, etc.) with profile name
     const globalCfg = readGlobalConfig();
-    const globalProvider = (globalCfg.provider && globalCfg.provider["opencode-go"]) || {};
+    const providers = (globalCfg.provider as Record<string, Record<string, unknown>>) || {};
+    const globalProvider = providers["opencode-go"] || {};
     providerDef = { ...globalProvider, name: profile.name };
   } else {
     const globalCfg = readGlobalConfig();
-    const globalProvider = (globalCfg.provider && globalCfg.provider[providerName]) || {};
+    const providers = (globalCfg.provider as Record<string, Record<string, unknown>>) || {};
+    const globalProvider = providers[providerName] || {};
     providerDef = { ...globalProvider };
     const options: Record<string, unknown> = { ...(providerDef.options as object || {}) };
     options.apiKey = apiKeyOf(profile);
@@ -99,6 +101,15 @@ function writeRunConfig(profile: Profile, model: string): string {
       [providerName]: providerDef,
     },
   };
+
+  // Caveman mode: inject instruction into config
+  const cl = cavemanLevel(profile);
+  if (cl > 0 && CAVEMAN_INSTRUCTIONS[cl]) {
+    config.instruction = CAVEMAN_INSTRUCTIONS[cl];
+  }
+
+  // RTK (Real-time Token Saver): always ON — compress & prune tool_result aggressively
+  config.compaction = { auto: true, prune: true };
 
   fs.writeFileSync(path.join(runDir, "opencode.jsonc"), JSON.stringify(config, null, 2), "utf-8");
   return runDir;
@@ -121,8 +132,7 @@ export async function launchInTerminal(profile: Profile, overrideModel?: string)
 
   const projPath = projectPathOf(profile);
   const workspaceFolder =
-    vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ||
-    (vscode.workspace as any).rootPath;
+    vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
 
   // Priority: profile's project path → workspace folder opened in IDE
   // If neither is available, ask user to pick a folder
@@ -133,14 +143,14 @@ export async function launchInTerminal(profile: Profile, overrideModel?: string)
       canSelectFolders: true,
       canSelectFiles: false,
       canSelectMany: false,
-      openLabel: "Pilih Project Folder",
-      title: "Pilih folder project untuk opencode",
+      openLabel: "Select Project Folder",
+      title: "Select a project folder for opencode",
     });
     if (picked && picked.length > 0) {
       workDir = picked[0].fsPath;
     } else {
       vscode.window.showWarningMessage(
-        "Tidak ada project folder yang dipilih. Buka folder di IDE atau pilih folder untuk launch opencode."
+        "No project folder selected. Open a folder in the IDE or select one to launch opencode."
       );
       return;
     }

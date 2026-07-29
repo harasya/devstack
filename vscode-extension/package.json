@@ -7,7 +7,8 @@
     "onCommand:ai-profiles.deleteProfile",
     "onCommand:ai-profiles.importConfigs",
     "onCommand:ai-profiles.refresh",
-    "onCommand:ai-profiles.openConfigEditor"
+    "onCommand:ai-profiles.openConfigEditor",
+    "onCommand:ai-profiles.manageFallback"
   ],
   "categories": [
     "Other"
@@ -52,6 +53,11 @@
         "command": "ai-profiles.openConfigEditor",
         "icon": "$(settings-gear)",
         "title": "AI Profiles: OpenCode Config Editor"
+      },
+      {
+        "command": "ai-profiles.manageFallback",
+        "icon": "$(layers)",
+        "title": "AI Profiles: Atur Fallback Chain"
       }
     ],
     "menus": {
@@ -86,6 +92,10 @@
         },
         {
           "command": "ai-profiles.openConfigEditor",
+          "when": "true"
+        },
+        {
+          "command": "ai-profiles.manageFallback",
           "when": "true"
         }
       ],
@@ -154,5 +164,5 @@
     "vscode:prepublish": "npm run compile",
     "watch": "tsc -watch -p ./"
   },
-  "version": "1.0.45"
+  "version": "1.0.47"
 }

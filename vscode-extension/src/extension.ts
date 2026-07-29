@@ -5,7 +5,7 @@ import { launchInTerminal } from "./terminalLauncher";
 import { scanForConfigs } from "./importManager";
 import { StatusBarManager } from "./statusBar";
 import { SidebarWebviewProvider } from "./sidebarWebview";
-import { Profile, lastUsedOf, projectPathOf, customProviderNameOf, customEnvVarNameOf, apiKeyOf, primaryModelId } from "./types";
+import { Profile, lastUsedOf, projectPathOf, customProviderNameOf, customEnvVarNameOf, apiKeyOf, primaryModelId, cavemanLevel, CAVEMAN_INSTRUCTIONS, fallbackProfilesOf } from "./types";
 import { uuid } from "./utils";
 import { fetchProviderModels } from "./modelFetcher";
 import { getModelPrice } from "./pricing";
@@ -17,6 +17,7 @@ import {
   modelCapabilitySummary,
   fullModelId,
 } from "./modelsService";
+import { checkProviderHealth, resolveHealthyProfile } from "./healthCheck";
 
 let store: ProfileStore;
 let statusBar: StatusBarManager;
@@ -72,6 +73,11 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.commands.registerCommand("ai-profiles.openConfigEditor", openConfigEditor)
   );
+  context.subscriptions.push(
+    vscode.commands.registerCommand("ai-profiles.manageFallback", (arg: any) => {
+      manageFallback(resolveProfileId(arg));
+    })
+  );
 
   // Restore last used
   const lastUsed = store.getAll()
@@ -101,8 +107,8 @@ function formatProfileLabel(profile: Profile): string {
 async function selectAndLaunch() {
   const profiles = store.getAll();
   if (profiles.length === 0) {
-    vscode.window.showInformationMessage("Belum ada profile. Buat profile baru dulu.", "Buat Profile")
-      .then(sel => { if (sel === "Buat Profile") vscode.commands.executeCommand("ai-profiles.createProfile"); });
+      vscode.window.showInformationMessage("No profiles yet. Create one first.", "Create Profile")
+      .then(sel => { if (sel === "Create Profile") vscode.commands.executeCommand("ai-profiles.createProfile"); });
     return;
   }
 
@@ -118,7 +124,7 @@ async function selectAndLaunch() {
   });
 
   const picked = await vscode.window.showQuickPick(items, {
-    placeHolder: "Pilih profile untuk launch opencode",
+    placeHolder: "Select a profile to launch opencode",
     matchOnDescription: true,
     matchOnDetail: true,
   });
@@ -130,17 +136,63 @@ async function selectAndLaunch() {
 }
 
 async function promptModelAndLaunch(profile: Profile): Promise<void> {
-  const currentModel = primaryModelId(profile);
-  const prov = profile.provider;
+  const fbIds = fallbackProfilesOf(profile);
+  let effectiveProfile = profile;
+  let fallbackUsed = false;
+
+  // Pre-launch health check + fallback chain
+  if (fbIds.length > 0) {
+    const resolved = await resolveHealthyProfile(store, profile, fbIds);
+    effectiveProfile = resolved.profile;
+    fallbackUsed = resolved.fallbackUsed;
+
+    if (fallbackUsed) {
+      vscode.window.showWarningMessage(
+        `⚠️ Provider "${profile.name}" unavailable. Falling back to "${effectiveProfile.name}".`,
+      );
+    } else if (resolved.errors.length > 0) {
+      // All failed but we still launch with original
+      vscode.window.showWarningMessage(
+        `⚠️ Health check failed for "${profile.name}" and all fallbacks. Proceeding anyway.`,
+      );
+    }
+  }
+
+  // Prompt if profile projectPath differs from current workspace
+  const projPath = projectPathOf(effectiveProfile);
+  const workspaceFolder =
+    vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  if (projPath && workspaceFolder && projPath !== workspaceFolder) {
+    const action = await vscode.window.showQuickPick(
+      [
+        { label: `Use this workspace`, description: workspaceFolder },
+        { label: `Keep profile path`, description: projPath },
+      ],
+      { placeHolder: `"${effectiveProfile.name}" has a different project path. Use current workspace instead?` }
+    );
+    if (action?.label.startsWith("Use this")) {
+      effectiveProfile = {
+        ...effectiveProfile,
+        projectPath: workspaceFolder,
+        project_path: workspaceFolder,
+      };
+      vscode.window.showInformationMessage(
+        `Project path for "${effectiveProfile.name}" set to: ${workspaceFolder}`
+      );
+    }
+  }
+
+  const currentModel = primaryModelId(effectiveProfile);
+  const prov = effectiveProfile.provider;
 
   const [apiModels, cliModels] = await Promise.all([
-    fetchProviderModels(prov, apiKeyOf(profile)),
+    fetchProviderModels(prov, apiKeyOf(effectiveProfile)),
     modelsService.loadModels(true),
   ]);
 
   const modelMap = new Map<string, { fullId: string; name: string }>();
 
-  const configured = profile.models || (profile.modelId ? [profile.modelId] : []);
+  const configured = effectiveProfile.models || (effectiveProfile.modelId ? [effectiveProfile.modelId] : []);
   for (const m of configured) {
     if (m) modelMap.set(m, { fullId: m, name: m.split("/").pop() || m });
   }
@@ -181,7 +233,7 @@ async function promptModelAndLaunch(profile: Profile): Promise<void> {
     items.sort((a, b) => (a.fullId === currentModel ? -1 : b.fullId === currentModel ? 1 : 0));
 
     const picked = await vscode.window.showQuickPick(items, {
-      placeHolder: `Pilih model untuk ${profile.name} (Enter = default)`,
+      placeHolder: `Pick a model for ${effectiveProfile.name}${fallbackUsed ? " (fallback)" : ""} (Enter = default)`,
       matchOnDescription: true,
     });
 
@@ -189,17 +241,18 @@ async function promptModelAndLaunch(profile: Profile): Promise<void> {
     chosenModel = picked.fullId;
   }
 
-  await launchInTerminal(profile, chosenModel);
-  store.markUsed(profile.id);
-  statusBar.setProfile(profile.name);
+  await launchInTerminal(effectiveProfile, chosenModel);
+  store.markUsed(profile.id); // Mark original profile
+  if (fallbackUsed) store.markUsed(effectiveProfile.id); // Also mark fallback
+  statusBar.setProfile(profile.name); // Show original profile name
   webviewProvider.refresh();
 }
 
 async function createProfile() {
   const name = await vscode.window.showInputBox({
-    prompt: "Nama profile",
-    placeHolder: "contoh: OpenCode Go - Pribadi",
-    validateInput: v => v?.trim() ? null : "Nama tidak boleh kosong",
+    prompt: "Profile name",
+    placeHolder: "e.g. OpenCode Go - Work",
+    validateInput: v => v?.trim() ? null : "Name cannot be empty",
   });
   if (!name) return;
 
@@ -207,10 +260,10 @@ async function createProfile() {
   const uniqueName = store.suggestUniqueName(trimmedName);
   if (uniqueName !== trimmedName) {
     const keep = await vscode.window.showWarningMessage(
-      `Nama "${trimmedName}" sudah digunakan. Ganti menjadi "${uniqueName}"?`,
-      { modal: true }, "Ya, ganti", "Batal"
+      `Name "${trimmedName}" is already taken. Rename to "${uniqueName}"?`,
+      { modal: true }, "Rename", "Cancel"
     );
-    if (keep !== "Ya, ganti") return;
+    if (keep !== "Rename") return;
   }
 
   const provider = await vscode.window.showQuickPick([
@@ -222,12 +275,12 @@ async function createProfile() {
     { label: "Groq", description: "groq" },
     { label: "Together", description: "together" },
     { label: "Custom", description: "custom" },
-  ], { placeHolder: "Pilih provider" });
+  ], { placeHolder: "Select provider" });
   if (!provider) return;
 
   const apiKey = await vscode.window.showInputBox({
     prompt: "API Key", password: true, placeHolder: "sk-...",
-    validateInput: v => v?.trim() ? null : "API Key tidak boleh kosong",
+    validateInput: v => v?.trim() ? null : "API Key cannot be empty",
   });
   if (!apiKey) return;
 
@@ -235,16 +288,16 @@ async function createProfile() {
   let customEnvVarName: string | undefined;
   if (provider.description === "custom") {
     customProviderName = (await vscode.window.showInputBox({
-      prompt: "Nama custom provider", placeHolder: "kimi-for-coding",
+      prompt: "Custom provider name", placeHolder: "kimi-for-coding",
     })) || undefined;
     customEnvVarName = (await vscode.window.showInputBox({
-      prompt: "Nama environment variable API key", placeHolder: "KIMI_API_KEY",
+      prompt: "Environment variable name for API key", placeHolder: "KIMI_API_KEY",
     })) || undefined;
   }
 
   // Fetch models from provider API + CLI
   const allFetched = await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: "Memuat model..." },
+    { location: vscode.ProgressLocation.Notification, title: "Fetching models..." },
     async () => {
       const [apiModels, cliModels] = await Promise.all([
         fetchProviderModels(provider.description, apiKey.trim()),
@@ -290,7 +343,7 @@ async function createProfile() {
       };
     });
     const picked = await vscode.window.showQuickPick(items, {
-      placeHolder: "Pilih model",
+      placeHolder: "Pick a model",
       matchOnDescription: true, matchOnDetail: true,
     });
     if (picked) {
@@ -298,15 +351,40 @@ async function createProfile() {
     }
   } else {
     const fallback = await vscode.window.showInputBox({
-      prompt: "Model ID (gagal fetch dari provider & opencode)",
+      prompt: "Model ID (could not fetch from provider or opencode)",
       placeHolder: "deepseek/deepseek-chat",
     });
     if (fallback) modelIdArr = [fallback.trim()];
   }
 
   const projectPath = await vscode.window.showInputBox({
-    prompt: "Project path (opsional)", placeHolder: "/Users/.../project",
+    prompt: "Project path (optional)", placeHolder: "/Users/.../project",
   }) || undefined;
+
+  // Caveman mode — how concise should LLM responses be
+  const CAVEMAN_ITEMS = [
+    { label: "0 — Off",  description: "0% saved",     detail: "Normal output: full explanations, greetings, sign-offs", level: 0 },
+    { label: "1 — Mild", description: "~15% saved",   detail: "Shorter replies: skip greetings and sign-offs", level: 1 },
+    { label: "2 — Compact", description: "~30% saved", detail: "Bullet points: avoid long sentences and unnecessary prose", level: 2 },
+    { label: "3 — Terse", description: "~50% saved",   detail: "Shorthand: no pleasantries, code only when sufficient", level: 3 },
+    { label: "4 — Minimal", description: "~65% saved", detail: "Minimal prose: facts and code only, maximum efficiency", level: 4 },
+    { label: "5 — Caveman", description: "~80% saved", detail: "TELEGRAPHIC: keywords, code, facts. Done.", level: 5 },
+  ];
+  const cavemanPick = await vscode.window.showQuickPick(CAVEMAN_ITEMS, {
+    placeHolder: "Caveman Mode — higher level = more token savings on LLM output",
+  });
+
+  // Quota limit (optional)
+  const quotaLimit = await vscode.window.showInputBox({
+    prompt: "Monthly spending limit (USD, optional)",
+    placeHolder: "10",
+    validateInput: v => {
+      if (!v) return null;
+      const n = parseFloat(v);
+      if (isNaN(n) || n < 0) return "Enter a positive number";
+      return null;
+    },
+  });
 
   const newProfile: Profile = {
     id: uuid(),
@@ -319,13 +397,46 @@ async function createProfile() {
     projectPath,
     customProviderName,
     customEnvVarName,
+    cavemanLevel: cavemanPick?.level ?? 0,
+    monthlyLimit: quotaLimit ? parseFloat(quotaLimit) : 0,
+    monthlyUsed: 0,
+    quotaResetDay: 1,
     createdAt: Date.now(),
   };
 
   store.add(newProfile);
   webviewProvider.refresh();
-  webviewProvider.refresh();
-  vscode.window.showInformationMessage(`Profile "${uniqueName}" berhasil dibuat`);
+
+  // Prompt for fallback profile chain
+  const otherProfiles = store.getAll().filter(p => p.id !== newProfile.id);
+  if (otherProfiles.length > 0) {
+    const addFallback = await vscode.window.showQuickPick(
+      [
+        { label: "Yes, add fallback", description: "Pick backup profiles in case this provider fails", value: true },
+        { label: "No, skip", description: "Continue without fallback", value: false },
+      ],
+      { placeHolder: "Add fallback profile chain?" },
+    );
+    if (addFallback?.value) {
+      const fbItems = otherProfiles.map(p => ({
+        label: formatProfileLabel(p),
+        description: p.provider === "custom" ? (customProviderNameOf(p) || "Custom") : p.provider,
+        detail: (p.models || [])[0]?.split("/").pop() || "",
+        id: p.id,
+      }));
+      const picked = await vscode.window.showQuickPick(fbItems, {
+        placeHolder: "Pick fallback profiles in priority order",
+        canPickMany: true,
+      });
+      if (picked && picked.length > 0) {
+        const fbIds = picked.map(p => p.id);
+        store.update({ ...newProfile, fallbackProfiles: fbIds });
+        webviewProvider.refresh();
+      }
+    }
+  }
+
+  vscode.window.showInformationMessage(`Profile "${uniqueName}" created successfully`);
 }
 
 async function editProfile(profileId?: string) {
@@ -336,27 +447,27 @@ async function editProfile(profileId?: string) {
     const profiles = store.getAll();
     if (profiles.length === 0) return;
     const items = profiles.map(p => ({ label: formatProfileLabel(p), description: p.modelName || "", id: p.id }));
-    const picked = await vscode.window.showQuickPick(items, { placeHolder: "Pilih profile yang akan diedit" });
+    const picked = await vscode.window.showQuickPick(items, { placeHolder: "Select a profile to edit" });
     if (!picked) return;
     profile = store.getById(picked.id);
   }
   if (!profile) return;
 
   const name = await vscode.window.showInputBox({
-    prompt: "Nama profile", value: profile.name,
-    validateInput: v => v?.trim() ? null : "Nama tidak boleh kosong",
+    prompt: "Profile name", value: profile.name,
+    validateInput: v => v?.trim() ? null : "Name cannot be empty",
   });
   if (!name) return;
 
   const apiKey = await vscode.window.showInputBox({
     prompt: "API Key", value: apiKeyOf(profile), password: true,
-    validateInput: v => v?.trim() ? null : "API Key tidak boleh kosong",
+      validateInput: v => v?.trim() ? null : "API Key cannot be empty",
   });
   if (!apiKey) return;
 
   // Fetch models from provider API + CLI
   const allFetched = await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: "Memuat model..." },
+    { location: vscode.ProgressLocation.Notification, title: "Fetching models..." },
     async () => {
       const [apiModels, cliModels] = await Promise.all([
         fetchProviderModels(profile.provider, apiKey.trim()),
@@ -400,7 +511,7 @@ async function editProfile(profileId?: string) {
       };
     });
     const picked = await vscode.window.showQuickPick(items, {
-      placeHolder: `Model saat ini: ${modelIdArr[0] || "-"} (pilih untuk ganti)`,
+      placeHolder: `Current model: ${modelIdArr[0] || "-"} (pick to change)`,
       matchOnDescription: true, matchOnDetail: true,
     });
     if (picked) {
@@ -408,7 +519,7 @@ async function editProfile(profileId?: string) {
     }
   } else {
     const fallback = await vscode.window.showInputBox({
-      prompt: "Model ID (gagal fetch dari provider & opencode)",
+      prompt: "Model ID (could not fetch from provider or opencode)",
       value: modelIdArr[0] || "",
       placeHolder: "deepseek/deepseek-chat",
     });
@@ -416,8 +527,24 @@ async function editProfile(profileId?: string) {
   }
 
   const projectPath = await vscode.window.showInputBox({
-    prompt: "Project path (opsional)", value: projectPathOf(profile) || "",
+    prompt: "Project path (optional)", value: projectPathOf(profile) || "",
   }) || undefined;
+
+  // Caveman mode — how concise should LLM responses be
+  const currentCaveman = cavemanLevel(profile);
+  const CAVEMAN_EDIT_ITEMS = [
+    { label: "0 — Off",  description: "0% saved",     detail: "Normal output: full explanations, greetings, sign-offs", level: 0 },
+    { label: "1 — Mild", description: "~15% saved",   detail: "Shorter replies: skip greetings and sign-offs", level: 1 },
+    { label: "2 — Compact", description: "~30% saved", detail: "Bullet points: avoid long sentences and unnecessary prose", level: 2 },
+    { label: "3 — Terse", description: "~50% saved",   detail: "Shorthand: no pleasantries, code only when sufficient", level: 3 },
+    { label: "4 — Minimal", description: "~65% saved", detail: "Minimal prose: facts and code only, maximum efficiency", level: 4 },
+    { label: "5 — Caveman", description: "~80% saved", detail: "TELEGRAPHIC: keywords, code, facts. Done.", level: 5 },
+  ];
+  // Pre-select current level
+  const cavemanPick = await vscode.window.showQuickPick(
+    CAVEMAN_EDIT_ITEMS.map(c => ({ ...c, label: c.level === currentCaveman ? `$(circle-filled) ${c.label}` : `$(circle-outline) ${c.label}` })),
+    { placeHolder: "Caveman Mode — higher level = more token savings on LLM output" },
+  );
 
   store.update({
     ...profile,
@@ -427,10 +554,10 @@ async function editProfile(profileId?: string) {
     modelId: modelIdArr[0] || profile.modelId,
     modelName: modelIdArr[0]?.split("/").pop() || profile.modelName,
     projectPath,
+    cavemanLevel: cavemanPick?.level ?? currentCaveman,
   });
   webviewProvider.refresh();
-  webviewProvider.refresh();
-  vscode.window.showInformationMessage(`Profile "${name}" berhasil diupdate`);
+  vscode.window.showInformationMessage(`Profile "${name}" updated successfully`);
 }
 
 async function deleteProfile(profileId?: string) {
@@ -443,33 +570,32 @@ async function deleteProfile(profileId?: string) {
     const profiles = store.getAll();
     if (profiles.length === 0) return;
     const items = profiles.map(p => ({ label: formatProfileLabel(p), description: p.modelName || "", id: p.id }));
-    const sel = await vscode.window.showQuickPick(items, { placeHolder: "Pilih profile yang akan dihapus" });
+    const sel = await vscode.window.showQuickPick(items, { placeHolder: "Select a profile to delete" });
     if (!sel) return;
     picked = sel;
   }
 
   const confirm = await vscode.window.showWarningMessage(
-    `Hapus profile "${picked.label}"?`, { modal: true }, "Hapus"
+    `Delete profile "${picked.label}"?`, { modal: true }, "Delete"
   );
-  if (confirm !== "Hapus") return;
+  if (confirm !== "Delete") return;
 
   store.delete(picked.id);
   webviewProvider.refresh();
-  webviewProvider.refresh();
-  vscode.window.showInformationMessage(`Profile "${picked.label}" berhasil dihapus`);
+  vscode.window.showInformationMessage(`Profile "${picked.label}" deleted`);
 }
 
 async function importConfigs() {
   const found = scanForConfigs();
   if (found.length === 0) {
-    vscode.window.showInformationMessage("Tidak ditemukan config opencode.");
+    vscode.window.showInformationMessage("No opencode configs found.");
     return;
   }
 
   const existing = store.getAll();
   const newProfiles = found.filter(f => !existing.some(e => e.apiKey === f.apiKey));
   if (newProfiles.length === 0) {
-    vscode.window.showInformationMessage("Semua config sudah terimport.");
+    vscode.window.showInformationMessage("All configs already imported.");
     return;
   }
 
@@ -478,7 +604,7 @@ async function importConfigs() {
   }));
 
   const picked = await vscode.window.showQuickPick(items, {
-    placeHolder: `Pilih config untuk diimport (${newProfiles.length} ditemukan)`,
+    placeHolder: `Select configs to import (${newProfiles.length} found)`,
     canPickMany: true,
   });
   if (!picked || picked.length === 0) return;
@@ -489,18 +615,16 @@ async function importConfigs() {
   }
 
   webviewProvider.refresh();
-  webviewProvider.refresh();
-  vscode.window.showInformationMessage(`${picked.length} profile berhasil diimport`);
+  vscode.window.showInformationMessage(`${picked.length} profile(s) imported successfully`);
 }
 
 async function refresh() {
   store.load();
   webviewProvider.refresh();
-  webviewProvider.refresh();
   const lastUsed = store.getAll().filter(p => lastUsedOf(p)).sort((a, b) => (lastUsedOf(b) || 0) - (lastUsedOf(a) || 0))[0];
   if (lastUsed) statusBar.setProfile(lastUsed.name);
   else statusBar.clearProfile();
-  vscode.window.showInformationMessage(`Profiles: ${store.getAll().length} — Refresh berhasil`);
+  vscode.window.showInformationMessage(`Profiles: ${store.getAll().length} — Refreshed`);
 }
 
 async function openConfigEditor() {
@@ -545,15 +669,15 @@ pre{background:var(--vscode-input-background);padding:12px;border-radius:4px;ove
   <button class="tab" onclick="showTab('mcp',this)">MCP Servers</button>
 </div>
 <div id="tab-general" class="tab-content active">
-  <p class="info">Konfigurasi umum opencode dari ~/.config/opencode/opencode.jsonc</p>
+   <p class="info">OpenCode general config from ~/.config/opencode/opencode.jsonc</p>
   <pre>${escHtml(configContent)}</pre>
 </div>
 <div id="tab-providers" class="tab-content">
-  <p class="info">Provider & API keys dari auth.json</p>
+  <p class="info">Provider & API keys from auth.json</p>
   <pre>${escHtml(authContent)}</pre>
 </div>
 <div id="tab-mcp" class="tab-content">
-  <p class="info">MCP Servers — edit langsung di opencode.jsonc</p>
+  <p class="info">MCP Servers — edit directly in opencode.jsonc</p>
   <pre>${escHtml(configContent)}</pre>
 </div>
 <script>
@@ -571,4 +695,65 @@ function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt
 
 function escHtml(s: string): string {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+async function manageFallback(profileId?: string) {
+  let profile: Profile | undefined;
+  if (profileId) {
+    profile = store.getById(profileId);
+  } else {
+    const profiles = store.getAll();
+    if (profiles.length === 0) {
+      vscode.window.showInformationMessage("No profiles yet.");
+      return;
+    }
+    const items = profiles.map(p => ({
+      label: formatProfileLabel(p),
+      description: p.provider,
+      id: p.id,
+    }));
+    const picked = await vscode.window.showQuickPick(items, {
+      placeHolder: "Select a profile to configure fallback chain",
+    });
+    if (!picked) return;
+    profile = store.getById(picked.id);
+  }
+  if (!profile) return;
+
+  const currentFb = fallbackProfilesOf(profile);
+  const otherProfiles = store.getAll().filter(p => p.id !== profile.id);
+
+  const fbItems = otherProfiles.map(p => {
+    const isSelected = currentFb.includes(p.id);
+    return {
+      label: `$(${isSelected ? "circle-filled" : "circle-outline"}) ${formatProfileLabel(p)}`,
+      description: p.provider === "custom" ? (customProviderNameOf(p) || "Custom") : p.provider,
+      detail: (p.models || [])[0]?.split("/").pop() || "",
+      id: p.id,
+      picked: isSelected,
+    };
+  });
+
+  const picked = await vscode.window.showQuickPick(fbItems, {
+    placeHolder: `Configure fallback chain for "${profile.name}" (pick in priority order)`,
+    canPickMany: true,
+  });
+
+  if (!picked) return;
+
+  const fbIds = picked.map(p => p.id);
+  const updated = { ...profile, fallbackProfiles: fbIds, fallback_profiles: fbIds };
+  store.update(updated);
+  webviewProvider.refresh();
+
+  if (fbIds.length > 0) {
+    const fbNames = fbIds.map(id => store.getById(id)?.name || id).join(" → ");
+    vscode.window.showInformationMessage(
+      `Fallback chain for "${profile.name}": ${fbNames}`,
+    );
+  } else {
+    vscode.window.showInformationMessage(
+      `Fallback chain for "${profile.name}" cleared.`,
+    );
+  }
 }

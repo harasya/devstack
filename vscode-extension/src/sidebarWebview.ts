@@ -3,6 +3,25 @@ import { ProfileStore } from "./profileStore";
 import { Profile, providerColor, providerLabel, timeAgo, PROVIDER_OPTIONS } from "./types";
 import { getModelPrice, formatPrice, modelContextLabel } from "./pricing";
 
+interface SaveProfilePayload {
+  id?: string;
+  name: string;
+  provider: string;
+  apiKey: string;
+  models?: string[];
+  modelId?: string;
+  modelName?: string;
+  projectPath?: string;
+  notes?: string;
+  customProviderName?: string;
+  customEnvVarName?: string;
+  cavemanLevel?: number;
+  monthlyLimit?: number;
+  monthlyUsed?: number;
+  quotaResetDay?: number;
+  rtkEnabled?: boolean;
+}
+
 export class SidebarWebviewProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = "aiProfilesWebview";
   private _view?: vscode.WebviewView;
@@ -68,6 +87,8 @@ export class SidebarWebviewProvider implements vscode.WebviewViewProvider {
   }
 
   private _postProfiles(): void {
+    const allProfiles = this.store.getAll();
+    const profileMap = new Map(allProfiles.map(p => [p.id, p.name]));
     const profiles = this._getSorted().map((p) => {
       const models = p.models || (p.modelId ? [p.modelId] : []);
       const modelPricing: Record<string, { input: string; output: string; ctx: string } | null> = {};
@@ -77,12 +98,14 @@ export class SidebarWebviewProvider implements vscode.WebviewViewProvider {
           ? { input: formatPrice(price.inputPrice), output: formatPrice(price.outputPrice), ctx: modelContextLabel(price.contextWindow) }
           : null;
       }
-      return { ...p, _modelPricing: modelPricing };
+      const fbIds = p.fallbackProfiles || p.fallback_profiles || [];
+      const fbNames = fbIds.map((id: string) => profileMap.get(id) || id);
+      return { ...p, _modelPricing: modelPricing, _fbNames: fbNames };
     });
     this._view?.webview.postMessage({ type: "profiles", profiles, providerOptions: PROVIDER_OPTIONS });
   }
 
-  private _handleSave(data: any): void {
+  private _handleSave(data: SaveProfilePayload): void {
     const existing = data.id ? this.store.getById(data.id) : undefined;
     const models = data.models || (data.modelId ? [data.modelId] : []);
     const profile: Profile = {
@@ -97,6 +120,11 @@ export class SidebarWebviewProvider implements vscode.WebviewViewProvider {
       notes: data.notes || existing?.notes,
       customProviderName: data.customProviderName || existing?.customProviderName,
       customEnvVarName: data.customEnvVarName || existing?.customEnvVarName,
+      cavemanLevel: data.cavemanLevel ?? existing?.cavemanLevel ?? 0,
+      monthlyLimit: data.monthlyLimit ?? existing?.monthlyLimit ?? 0,
+      monthlyUsed: data.monthlyUsed ?? existing?.monthlyUsed ?? 0,
+      quotaResetDay: data.quotaResetDay ?? existing?.quotaResetDay ?? 1,
+      rtkEnabled: true, // always-on
       createdAt: existing?.createdAt || Date.now(),
     };
     if (existing) {
@@ -123,7 +151,7 @@ export class SidebarWebviewProvider implements vscode.WebviewViewProvider {
   private _getHtml(webview: vscode.Webview, nonce: string): string {
     const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(this._extensionUri, "out", "webview.js"));
     return `<!DOCTYPE html>
-<html lang=id>
+<html lang=en>
 <head>
 <meta charset=UTF-8>
 <meta http-equiv=Content-Security-Policy content="default-src 'none'; img-src ${webview.cspSource} https: data:; script-src ${webview.cspSource} 'nonce-${nonce}'; style-src ${webview.cspSource} 'unsafe-inline';">
@@ -176,10 +204,10 @@ body{font-family:var(--font);font-size:var(--fs);color:var(--fg);background:var(
 <div class=header>
   <span class=title>AI Profiles</span>
 </div>
-<div class=search><input id=q placeholder="Cari..."></div>
+<div class=search><input id=q placeholder="Search..."></div>
 <div class=main id=main>
   <div class=list id=list></div>
-  <div class=empty id=empty style="display:none"><p>Pilih atau buat profile</p></div>
+  <div class=empty id=empty style="display:none"><p>Select or create a profile</p></div>
 </div>
 <div class=footer id=footer>0 profile</div>
 <div class=dbg id=dbg></div>
@@ -203,11 +231,15 @@ body{font-family:var(--font);font-size:var(--fs);color:var(--fg);background:var(
       <div id=md style="display:none;margin-top:4px"></div>
     </div>
     <div class=fld id=dpp style="display:none"><div class=lbl>Project</div><div class=val id=dpv></div></div>
-    <div class=fld id=dnt style="display:none"><div class=lbl>Catatan</div><div class=val id=dnv></div></div>
+    <div class=fld id=dcv style="display:none"><div class=lbl>Caveman Mode</div><div class=val id=dcvv></div></div>
+    <div class=fld id=dfb style="display:none"><div class=lbl>Fallback Chain</div><div class=val id=dfbv></div></div>
+    <div class=fld id=dq style="display:none"><div class=lbl>Quota</div><div class=val id=dqv></div></div>
+    <div class=fld id=drtk style="display:none"><div class=lbl>RTK Token Saver <span style="color:#4ec9b0;font-size:10px">\u2713 always on</span></div><div class=val style="font-size:10px;color:var(--ts)" id=drtkv></div></div>
+    <div class=fld id=dnt style="display:none"><div class=lbl>Notes</div><div class=val id=dnv></div></div>
     <div style="font-size:10px;color:var(--ts);margin-top:8px;padding-top:8px;border-top:1px solid var(--border)" id=dtime></div>
   </div>
 </div>
-<div class=empty id=empty2><p>Pilih atau buat profile</p></div>
+<div class=empty id=empty2><p>Select or create a profile</p></div>
 <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;

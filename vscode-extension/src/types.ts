@@ -27,31 +27,47 @@ export interface Profile {
   custom_provider_name?: string;
   customEnvVarName?: string;
   custom_env_var_name?: string;
+  /** Caveman mode level: 0 = disabled, 1-5 = increasingly terse */
+  cavemanLevel?: number;
+  caveman_level?: number;
+  /** Fallback chain: profile IDs to try if provider fails (priority order) */
+  fallbackProfiles?: string[];
+  fallback_profiles?: string[];
+  /** Quota tracking */
+  monthlyLimit?: number;
+  monthly_limit?: number;
+  monthlyUsed?: number;
+  monthly_used?: number;
+  quotaResetDay?: number;
+  quota_reset_day?: number;
+  /** RTK (Real-time Token Saver): compress tool_result before sending to LLM */
+  rtkEnabled?: boolean;
+  rtk_enabled?: boolean;
 }
 
 /** Get apiKey regardless of snake/camel casing used by Devstack data */
 export function apiKeyOf(p: Profile): string {
-  return (p as any).api_key || p.apiKey || "";
+  return p.api_key || p.apiKey || "";
 }
 /** Get projectPath regardless of casing */
 export function projectPathOf(p: Profile): string {
-  return (p as any).project_path || p.projectPath || "";
+  return p.project_path || p.projectPath || "";
 }
 /** Get customEnvVarName regardless of casing */
 export function customEnvVarNameOf(p: Profile): string {
-  return (p as any).custom_env_var_name || p.customEnvVarName || "";
+  return p.custom_env_var_name || p.customEnvVarName || "";
 }
 /** Get customProviderName regardless of casing */
 export function customProviderNameOf(p: Profile): string {
-  return (p as any).custom_provider_name || p.customProviderName || "";
+  return p.custom_provider_name || p.customProviderName || "";
 }
 /** Get lastUsed timestamp regardless of casing */
 export function lastUsedOf(p: Profile): number {
-  return (p as any).last_used || p.lastUsed || 0;
+  return p.last_used || p.lastUsed || 0;
 }
 /** Get createdAt timestamp regardless of casing */
 export function createdAtOf(p: Profile): number {
-  return (p as any).created_at || p.createdAt || 0;
+  return p.created_at || p.createdAt || 0;
 }
 
 export const PROVIDER_OPTIONS = [
@@ -105,7 +121,7 @@ export function timeAgo(timestamp?: number): string {
 
 export function primaryModelId(profile: Profile): string {
   if (profile.modelId) return profile.modelId;
-  if ((profile as any).model_id) return (profile as any).model_id;
+  if (profile.model_id) return profile.model_id;
   if (profile.models && profile.models.length > 0) return profile.models[0];
   return "";
 }
@@ -114,4 +130,38 @@ export function primaryModelName(profile: Profile): string {
   if (profile.modelName) return profile.modelName;
   const mid = primaryModelId(profile);
   return mid.split("/").pop() || mid;
+}
+
+/** Caveman mode instructions per level */
+export const CAVEMAN_INSTRUCTIONS: Record<number, string> = {
+  1: "Prefer concise, direct answers. Skip greetings and sign-offs. Be brief.",
+  2: "Be concise and to the point. Use bullet points for lists. Avoid verbose explanations and unnecessary prose.",
+  3: "Reply tersely. Use shorthand and fragments where appropriate. No pleasantries. Code-only answers when that suffices.",
+  4: "Minimal prose only. Bare minimum words to convey meaning. Technical statements. No fluff.",
+  5: "TELEGRAPHIC STYLE ONLY. No complete sentences. Keywords. Code. Facts. Done. Why say many word when few word do trick.",
+};
+
+export function cavemanLevel(p: Profile): number {
+  return p.caveman_level ?? p.cavemanLevel ?? 0;
+}
+
+export function fallbackProfilesOf(p: Profile): string[] {
+  return p.fallback_profiles ?? p.fallbackProfiles ?? [];
+}
+
+export function monthlyLimitOf(p: Profile): number {
+  return p.monthly_limit ?? p.monthlyLimit ?? 0;
+}
+
+export function monthlyUsedOf(p: Profile): number {
+  return p.monthly_used ?? p.monthlyUsed ?? 0;
+}
+
+export function quotaResetDayOf(p: Profile): number {
+  return p.quota_reset_day ?? p.quotaResetDay ?? 1;
+}
+
+/** @deprecated RTK is now always-on; kept for backward compat */
+export function rtkEnabledOf(_p: Profile): boolean {
+  return true;
 }
