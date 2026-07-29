@@ -13,12 +13,16 @@ pub struct AiProfile {
     pub id: String,
     pub name: String,
     pub provider: String,
+    #[serde(default)]
     pub api_key: String,
+    #[serde(default)]
     pub model_id: String,
+    #[serde(default)]
     pub model_name: String,
     pub base_url: Option<String>,
     pub project_path: Option<String>,
     pub notes: Option<String>,
+    #[serde(default)]
     pub created_at: i64,
     pub last_used: Option<f64>,
     pub custom_provider_name: Option<String>,
@@ -42,6 +46,79 @@ pub struct DetectedConfig {
     pub agents: Vec<String>,
 }
 
+/// Get a string value from a JSON object, trying snake_case key first, then camelCase fallback.
+fn get_str(obj: &serde_json::Map<String, serde_json::Value>, snake: &str, camel: &str) -> Option<String> {
+    obj.get(snake)
+        .or_else(|| obj.get(camel))
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
+}
+
+/// Get an optional string from a JSON object.
+fn get_opt_str(obj: &serde_json::Map<String, serde_json::Value>, snake: &str, camel: &str) -> Option<String> {
+    get_str(obj, snake, camel)
+}
+
+/// Get an f64 value from a JSON object.
+fn get_f64(obj: &serde_json::Map<String, serde_json::Value>, snake: &str, camel: &str) -> Option<f64> {
+    obj.get(snake)
+        .or_else(|| obj.get(camel))
+        .and_then(|v| v.as_f64())
+}
+
+/// Get an i64 value from a JSON object.
+fn get_i64(obj: &serde_json::Map<String, serde_json::Value>, snake: &str, camel: &str) -> Option<i64> {
+    obj.get(snake)
+        .or_else(|| obj.get(camel))
+        .and_then(|v| v.as_i64())
+}
+
+/// Get a string array from a JSON object.
+fn get_str_array(obj: &serde_json::Map<String, serde_json::Value>, key: &str) -> Option<Vec<String>> {
+    obj.get(key)
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                .collect()
+        })
+}
+
+fn value_to_profile(v: &serde_json::Value) -> Option<AiProfile> {
+    let obj = v.as_object()?;
+    let id = get_str(obj, "id", "id")?;
+    let name = get_str(obj, "name", "name")?;
+    let provider = get_str(obj, "provider", "provider")?;
+    let api_key = get_str(obj, "api_key", "apiKey").unwrap_or_default();
+    let model_id = get_str(obj, "model_id", "modelId").unwrap_or_default();
+    let model_name = get_str(obj, "model_name", "modelName").unwrap_or_default();
+    let base_url = get_opt_str(obj, "base_url", "baseURL");
+    let project_path = get_opt_str(obj, "project_path", "projectPath");
+    let notes = get_opt_str(obj, "notes", "notes");
+    let created_at = get_i64(obj, "created_at", "createdAt").unwrap_or(0);
+    let last_used = get_f64(obj, "last_used", "lastUsed");
+    let custom_provider_name = get_opt_str(obj, "custom_provider_name", "customProviderName");
+    let custom_env_var_name = get_opt_str(obj, "custom_env_var_name", "customEnvVarName");
+    let models = get_str_array(obj, "models");
+
+    Some(AiProfile {
+        id,
+        name,
+        provider,
+        api_key,
+        model_id,
+        model_name,
+        base_url,
+        project_path,
+        notes,
+        created_at,
+        last_used,
+        custom_provider_name,
+        custom_env_var_name,
+        models,
+    })
+}
+
 fn read_profiles() -> Vec<AiProfile> {
     let path = profiles_path();
     if !path.exists() {
@@ -54,11 +131,17 @@ fn read_profiles() -> Vec<AiProfile> {
         Ok(c) => c,
         Err(_) => return vec![],
     };
-    // Jika file kosong atau hanya "[]", kembalikan vec kosong
     if content.trim().is_empty() || content.trim() == "[]" {
         return vec![];
     }
-    let mut profiles: Vec<AiProfile> = serde_json::from_str(&content).unwrap_or_default();
+    let raw: Vec<serde_json::Value> = match serde_json::from_str(&content) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("read_profiles: JSON parse error: {}", e);
+            return vec![];
+        }
+    };
+    let mut profiles: Vec<AiProfile> = raw.iter().filter_map(value_to_profile).collect();
     // Backward compat: migrate old profiles that have model_id but no models
     let mut changed = false;
     for p in &mut profiles {
@@ -422,46 +505,70 @@ pub fn fetch_models() -> Result<Vec<ModelInfo>, String> {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let mut models: Vec<ModelInfo> = Vec::new();
 
+    // opencode models --verbose outputs format:
+    //   provider/modelname
+    //   { ... multi-line JSON ... }
+    // We need to accumulate JSON blocks between { and }
+    let mut json_buf = String::new();
+    let mut brace_depth: i32 = 0;
+
     for line in stdout.lines() {
-        let line = line.trim();
-        if line.is_empty() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
             continue;
         }
-        // opencode models --verbose outputs JSON-per-line
-        if let Ok(val) = serde_json::from_str::<serde_json::Value>(line) {
-            let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let provider_id = val.get("providerID").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let name = val.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let family = val.get("family").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let status = val.get("status").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if brace_depth == 0 && trimmed.starts_with('{') {
+            json_buf.clear();
+        }
+        if brace_depth > 0 || trimmed.starts_with('{') {
+            json_buf.push_str(line);
+            json_buf.push('\n');
+            // Count braces
+            for ch in trimmed.chars() {
+                match ch {
+                    '{' => brace_depth += 1,
+                    '}' => brace_depth -= 1,
+                    _ => {}
+                }
+            }
+            if brace_depth == 0 {
+                // End of JSON block
+                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&json_buf) {
+                    let id = val.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let provider_id = val.get("providerID").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let name = val.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let family = val.get("family").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let status = val.get("status").and_then(|v| v.as_str()).unwrap_or("").to_string();
 
-            let cost_input = val
-                .get("cost")
-                .and_then(|c| c.get("input"))
-                .and_then(|v| v.as_f64())
-                .unwrap_or(0.0);
-            let cost_output = val
-                .get("cost")
-                .and_then(|c| c.get("output"))
-                .and_then(|v| v.as_f64())
-                .unwrap_or(0.0);
+                    let cost_input = val
+                        .get("cost")
+                        .and_then(|c| c.get("input"))
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(0.0);
+                    let cost_output = val
+                        .get("cost")
+                        .and_then(|c| c.get("output"))
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(0.0);
 
-            let context = val.get("limit").and_then(|l| l.get("context")).and_then(|v| v.as_u64());
-            let input_limit = val.get("limit").and_then(|l| l.get("input")).and_then(|v| v.as_u64());
-            let output_limit = val.get("limit").and_then(|l| l.get("output")).and_then(|v| v.as_u64());
+                    let context = val.get("limit").and_then(|l| l.get("context")).and_then(|v| v.as_u64());
+                    let input_limit = val.get("limit").and_then(|l| l.get("input")).and_then(|v| v.as_u64());
+                    let output_limit = val.get("limit").and_then(|l| l.get("output")).and_then(|v| v.as_u64());
 
-            models.push(ModelInfo {
-                id,
-                provider_id,
-                name,
-                family,
-                status,
-                cost_input,
-                cost_output,
-                context,
-                input_limit,
-                output_limit,
-            });
+                    models.push(ModelInfo {
+                        id,
+                        provider_id,
+                        name,
+                        family,
+                        status,
+                        cost_input,
+                        cost_output,
+                        context,
+                        input_limit,
+                        output_limit,
+                    });
+                }
+            }
         }
     }
 
@@ -528,4 +635,101 @@ fn parse_config_file(path: &PathBuf) -> Option<DetectedConfig> {
     }
 
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_read_profiles_from_disk() {
+        let profiles = read_profiles();
+        eprintln!("read_profiles returned {} profiles", profiles.len());
+        for p in &profiles {
+            eprintln!("  id={} name={} provider={} api_key_len={} model_id={}",
+                p.id, p.name, p.provider, p.api_key.len(), p.model_id);
+        }
+        // Graceful: jika file tidak ada (CI), lewat; jika ada, harus parse dengan benar
+        let path = profiles_path();
+        if path.exists() {
+            assert!(!profiles.is_empty(),
+                "profiles.json exists at {:?} but read_profiles returned empty — likely a parse failure", path);
+        }
+    }
+
+    #[test]
+    fn test_value_to_profile_camelcase() {
+        let json: serde_json::Value = serde_json::from_str(r#"{
+            "id": "test-camel-123",
+            "name": "Test CamelCase",
+            "provider": "deepseek",
+            "apiKey": "sk-test-camel-key",
+            "modelId": "deepseek/test-model",
+            "modelName": "test-model",
+            "createdAt": 1784345734572,
+            "lastUsed": 1784771344.84,
+            "models": ["deepseek/test-model"]
+        }"#).unwrap();
+        let profile = value_to_profile(&json).expect("Should parse camelCase profile");
+        assert_eq!(profile.api_key, "sk-test-camel-key");
+        assert_eq!(profile.model_id, "deepseek/test-model");
+        assert_eq!(profile.model_name, "test-model");
+        assert_eq!(profile.created_at, 1784345734572);
+        assert_eq!(profile.last_used, Some(1784771344.84));
+    }
+
+    #[test]
+    fn test_value_to_profile_snakecase() {
+        let json: serde_json::Value = serde_json::from_str(r#"{
+            "id": "test-snake-123",
+            "name": "Test SnakeCase",
+            "provider": "openai",
+            "api_key": "sk-test-snake-key",
+            "model_id": "openai/gpt-4",
+            "model_name": "gpt-4",
+            "created_at": 1784345734572,
+            "last_used": null,
+            "models": []
+        }"#).unwrap();
+        let profile = value_to_profile(&json).expect("Should parse snake_case profile");
+        assert_eq!(profile.api_key, "sk-test-snake-key");
+        assert_eq!(profile.model_id, "openai/gpt-4");
+    }
+
+    #[test]
+    fn test_value_to_profile_dualbcase() {
+        // Both snake_case and camelCase present - snake_case takes priority
+        let json: serde_json::Value = serde_json::from_str(r#"{
+            "id": "test-dual",
+            "name": "Dual Case",
+            "provider": "deepseek",
+            "api_key": "sk-snake",
+            "apiKey": "sk-camel",
+            "model_id": "deepseek/snake-model",
+            "modelId": "deepseek/camel-model",
+            "created_at": 100,
+            "createdAt": 200,
+            "last_used": 1.5,
+            "lastUsed": 2.5
+        }"#).unwrap();
+        let profile = value_to_profile(&json).expect("Should parse dual-case profile");
+        // snake_case has priority
+        assert_eq!(profile.api_key, "sk-snake");
+        assert_eq!(profile.model_id, "deepseek/snake-model");
+        assert_eq!(profile.created_at, 100);
+        assert_eq!(profile.last_used, Some(1.5));
+    }
+
+    #[test]
+    fn test_value_to_profile_minimal() {
+        let json: serde_json::Value = serde_json::from_str(r#"{
+            "id": "test-minimal",
+            "name": "Minimal",
+            "provider": "openai"
+        }"#).unwrap();
+        let profile = value_to_profile(&json).expect("Should parse minimal profile");
+        assert_eq!(profile.api_key, "");
+        assert_eq!(profile.model_id, "");
+        assert_eq!(profile.model_name, "");
+    }
 }
