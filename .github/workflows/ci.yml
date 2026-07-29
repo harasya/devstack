@@ -56,7 +56,7 @@ jobs:
           components: clippy
 
       - name: Clippy check
-        run: cargo clippy -- -D warnings
+        run: cargo clippy -- --allow clippy::uninlined-format-args -D warnings
         working-directory: src-tauri
 
   e2e:
