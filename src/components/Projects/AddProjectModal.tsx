@@ -81,6 +81,7 @@ export default function AddProjectModal({ onClose }: AddProjectModalProps) {
             onClick={onClose}
             className="cursor-pointer rounded-md border-none bg-transparent p-1 text-lg text-text-secondary transition-colors hover:bg-hover hover:text-text"
             disabled={loading}
+            aria-label="Close modal"
           >
             <Icon name="x" size={18} />
           </button>

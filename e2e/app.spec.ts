@@ -90,13 +90,13 @@ test.describe("Projects", () => {
     await expect(page.getByText(/^Next\.js$/i)).toBeVisible();
   });
 
-  test("closes modal on backdrop click", async ({ page }) => {
+  test("closes modal with close button", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: /Projects/i }).click();
     await page.getByRole("button", { name: /Add Project/i }).click();
     await expect(page.getByRole("heading", { name: /Add Project/i })).toBeVisible();
-    // Click the ✕ close button
-    await page.getByRole("button", { name: /✕/i }).click();
+    // Click the close button (X icon with aria-label)
+    await page.getByRole("button", { name: /Close modal/i }).click();
     await expect(page.getByRole("heading", { name: /Add Project/i })).not.toBeVisible();
   });
 });
