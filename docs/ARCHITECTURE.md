@@ -320,7 +320,7 @@ Reload: opencode picks up new config
 
 ---
 
-## AI Profiles VS Code Extension
+## AI Profiles (VS Code Extension)
 
 ### Overview
 

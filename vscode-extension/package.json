@@ -141,13 +141,13 @@
       ]
     }
   },
-  "description": "Manage AI profiles and launch opencode with different configurations. Part of Devstack.",
+  "description": "Manage AI profiles and launch opencode with different configurations. Originally part of Devstack — works standalone.",
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.85.0",
     "typescript": "^5.3.0"
   },
-  "displayName": "AI Profiles for Devstack",
+  "displayName": "AI Profiles",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -164,5 +164,5 @@
     "vscode:prepublish": "npm run compile",
     "watch": "tsc -watch -p ./"
   },
-  "version": "1.0.48"
+  "version": "1.0.49"
 }

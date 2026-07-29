@@ -1,8 +1,8 @@
-# AI Profiles for Devstack
+# AI Profiles
 
 Manage multiple opencode API key profiles and launch opencode directly from VS Code.
 
-Part of [Devstack](https://github.com/harasya/devstack) — local web development environment manager.
+Originally part of [Devstack](https://github.com/harasya/devstack) — works standalone or with Devstack.
 
 ## Features
 
@@ -76,7 +76,7 @@ Part of [Devstack](https://github.com/harasya/devstack) — local web developmen
 ## Installation
 
 ### From VS Code Marketplace
-Open the Extensions panel (`Cmd+Shift+X`), search **"AI Profiles for Devstack"**, and click Install.
+Open the Extensions panel (`Cmd+Shift+X`), search **"AI Profiles"**, and click Install.
 
 ### From Open VSX
 Available at [open-vsx.org/extension/harasya/ai-profiles](https://open-vsx.org/extension/harasya/ai-profiles). Works on VS Code, VSCodium, and other Open VSX-compatible editors.

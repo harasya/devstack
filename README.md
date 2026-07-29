@@ -27,7 +27,7 @@ brew install --cask devstack
 
 ## VS Code Extension
 
-[AI Profiles for Devstack](vscode-extension/) is a companion extension that lets you manage multiple opencode profiles and launch sessions directly from VS Code. Available on [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=harasya.ai-profiles) and [Open VSX](https://open-vsx.org/extension/harasya/ai-profiles).
+[AI Profiles](vscode-extension/) is a companion extension that lets you manage multiple opencode profiles and launch sessions directly from VS Code. Available on [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=harasya.ai-profiles) and [Open VSX](https://open-vsx.org/extension/harasya/ai-profiles).
 
 ## License
 
