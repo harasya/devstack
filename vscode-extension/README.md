@@ -2,7 +2,7 @@
 
 Manage multiple opencode API key profiles and launch opencode directly from VS Code.
 
-Originally part of [Devstack](https://github.com/harasya/devstack) — works standalone or with Devstack.
+> Originally built for [Devstack](https://github.com/harasya/devstack) — works perfectly standalone with any VS Code setup.
 
 ## Features
 
@@ -35,7 +35,7 @@ Originally part of [Devstack](https://github.com/harasya/devstack) — works sta
 - **Scan & Import** — detects existing opencode configs from `~/.config/opencode/` and `~/.local/share/opencode/`
 - **OpenCode Config Editor** — read-only viewer for `opencode.jsonc` and `auth.json` inside VS Code
 - **Project binding** — associate a profile with a specific project path for quick access
-- **Shared storage** — uses `~/.ai-profiles/profiles.json`, same file as the Devstack desktop app
+- **Shared storage** — uses `~/.ai-profiles/profiles.json`, compatible with other tools that read the same file
 
 ## Commands
 
@@ -83,11 +83,13 @@ Available at [open-vsx.org/extension/harasya/ai-profiles](https://open-vsx.org/e
 
 ### Manual (from VSIX)
 ```bash
-code --install-extension ai-profiles-1.0.48.vsix
+code --install-extension ai-profiles-1.0.49.vsix
 ```
 
 ### Build from source
+
 ```bash
+git clone https://github.com/harasya/devstack
 cd devstack/vscode-extension
 npm install
 npm run compile
@@ -128,3 +130,7 @@ Profiles are stored in `~/.ai-profiles/profiles.json`:
 - **Caveman Mode** injects an `instruction` field into the opencode config with increasingly terse system prompts.
 - **Health checks** run before each launch when a fallback chain is configured. If the primary provider fails, the first healthy fallback is used automatically.
 - **Multi-key support for opencode-go**: the extension temporarily swaps the API key in `auth.json` before launching, then the next launch overwrites it again.
+
+---
+
+*AI Profiles was originally created for [Devstack](https://github.com/harasya/devstack) — a modern local web development environment manager.*
