@@ -12,7 +12,7 @@ concurrency:
 
 env:
   NODE_VERSION: "20"
-  RUST_VERSION: "1.84"
+  RUST_VERSION: "1.86"
 
 jobs:
   frontend:
