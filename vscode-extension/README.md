@@ -6,42 +6,65 @@ Part of [Devstack](https://github.com/harasya/devstack) — local web developmen
 
 ## Features
 
-- **Rich WebView UI** — two-panel layout with profile list, search, and detail view (similar to Devstack desktop app)
-- **Launch opencode** with selected profile — sets env vars + `OPENCODE_CONFIG_CONTENT`, opens terminal ready to use
-- **Multiple models per profile** — add multiple model IDs, first one is primary
-- **Provider color coding** — visual indicators per provider
-- **Pricing display** — see input/output costs and context window per model
-- **CRUD profiles** — create, edit, delete profiles from WebView or Command Palette
-- **Scan & Import** — detect existing opencode configs from `~/.config/opencode/` and local project directories
-- **OpenCode Config Editor** — view current `opencode.jsonc` and `auth.json` configuration
-- **Status bar** — shows active profile name, click to quickly switch and launch
-- **Shared data** — uses `~/.ai-profiles/profiles.json`, same file as Devstack desktop app
+### Core
+- **Rich WebView UI** — two-panel sidebar with profile list, search, and detail view
+- **Launch opencode** — pick a profile, terminal opens with the right model, API key, and env vars
+- **Multi-model profiles** — add multiple models per profile; pick one at launch time
+- **CRUD profiles** — create, edit, delete from sidebar or Command Palette
+- **Search & filter** — type to filter by name, provider, or model
+- **Status bar** — shows active profile name; click to quickly switch and launch
+
+### Token & Cost Optimization
+- **RTK Token Saver** *(always-on)* — auto-compresses and prunes `tool_result` before sending to the LLM, saving ~40-60% on context tokens
+- **Caveman Mode** — controls how concise LLM responses should be (6 levels, from 0% to ~80% token savings):
+  | Level | Description | Estimated Savings |
+  |-------|-------------|-------------------|
+  | 0 — Off | Full output with greetings and sign-offs | 0% |
+  | 1 — Mild | Shorter replies, no greetings | ~15% |
+  | 2 — Compact | Bullet points, no unnecessary prose | ~30% |
+  | 3 — Terse | Shorthand, code-only when sufficient | ~50% |
+  | 4 — Minimal | Facts and code only | ~65% |
+  | 5 — Caveman | Telegraphic: keywords, code, facts | ~80% |
+
+### Reliability
+- **Health Check** — pre-launch provider verification pings the API to confirm the key is valid before launching
+- **Fallback Chain** — if the primary provider is down, automatically falls back to a backup profile
+- **Quota Tracking** — set monthly spending limits per profile with a visual progress bar
+
+### Configuration
+- **Scan & Import** — detects existing opencode configs from `~/.config/opencode/` and `~/.local/share/opencode/`
+- **OpenCode Config Editor** — read-only viewer for `opencode.jsonc` and `auth.json` inside VS Code
+- **Project binding** — associate a profile with a specific project path for quick access
+- **Shared storage** — uses `~/.ai-profiles/profiles.json`, same file as the Devstack desktop app
 
 ## Commands
 
 | Command | Description |
 |---------|-------------|
-| `AI Profiles: Pilih Profile & Launch` | Quick pick list of profiles, launch opencode in terminal |
-| `AI Profiles: Buat Profile Baru` | Wizard: name, provider, API key, model |
-| `AI Profiles: Edit Profile` | Select profile, edit fields |
-| `AI Profiles: Hapus Profile` | Select profile, confirm deletion |
-| `AI Profiles: Scan & Import Config` | Scan local opencode configs, import new ones |
-| `AI Profiles: Refresh` | Reload profiles from file |
+| `AI Profiles: Select Profile & Launch` | Pick a profile from the list and launch opencode |
+| `AI Profiles: Create Profile` | Wizard: name, provider, API key, model, caveman mode, quota |
+| `AI Profiles: Edit Profile` | Change name, API key, model, project path, caveman mode |
+| `AI Profiles: Delete Profile` | Select a profile and confirm deletion |
+| `AI Profiles: Scan & Import Config` | Find and import opencode configs from disk |
+| `AI Profiles: Refresh` | Reload all profiles from file |
 | `AI Profiles: OpenCode Config Editor` | View opencode.jsonc and auth.json |
+| `AI Profiles: Manage Fallback Chain` | Configure fallback profiles in priority order |
 
 ## Usage
 
-1. **Launch opencode** — `Cmd+Shift+P` → `AI Profiles: Pilih Profile & Launch` → select profile
-2. **Add profile manually** — click `+` in WebView sidebar or `AI Profiles: Buat Profile Baru`
-3. **Import existing config** — `AI Profiles: Scan & Import Config` — detects all opencode accounts
-4. **Edit/delete** — click edit/delete buttons in detail view or use Command Palette
-5. **Search profiles** — type in search box to filter by name, provider, or model
+1. **Launch opencode** — `Cmd+Shift+P` → `AI Profiles: Select Profile & Launch` → pick a profile
+2. **Add a profile manually** — click `+` in the sidebar or run `AI Profiles: Create Profile`
+3. **Import existing configs** — `AI Profiles: Scan & Import Config` — detects all opencode accounts on your machine
+4. **Edit/delete** — click Edit/Del in the detail view or use Command Palette
+5. **Search** — type in the search box to filter by name, provider, or model
+6. **Fallback chain** — `AI Profiles: Manage Fallback Chain` to set backup profiles
+7. **Caveman mode** — set during create/edit; the higher the level, the fewer tokens the LLM uses per response
 
 ## Supported Providers
 
-| Provider | Env Variable |
-|----------|-------------|
-| OpenCode Go | via `OPENCODE_CONFIG_CONTENT` |
+| Provider | Environment Variable |
+|----------|---------------------|
+| OpenCode Go | Built-in (via `auth.json`) |
 | DeepSeek | `DEEPSEEK_API_KEY` |
 | Anthropic | `ANTHROPIC_API_KEY` |
 | OpenAI | `OPENAI_API_KEY` |
@@ -52,24 +75,18 @@ Part of [Devstack](https://github.com/harasya/devstack) — local web developmen
 
 ## Installation
 
-### From Open VSX (recommended)
+### From VS Code Marketplace
+Open the Extensions panel (`Cmd+Shift+X`), search **"AI Profiles for Devstack"**, and click Install.
 
-Open the Extensions panel in your editor and search **"AI Profiles for Devstack"**, then click Install. Works on VS Code, VSCodium, Gitpod, and Antigravity IDE.
+### From Open VSX
+Available at [open-vsx.org/extension/harasya/ai-profiles](https://open-vsx.org/extension/harasya/ai-profiles). Works on VS Code, VSCodium, and other Open VSX-compatible editors.
 
-### VS Code (from VSIX)
-
+### Manual (from VSIX)
 ```bash
-code --install-extension ai-profiles-1.0.10.vsix
-```
-
-### Antigravity IDE (from VSIX)
-
-```bash
-~/.antigravity-ide/antigravity-ide/bin/antigravity-ide --install-extension ai-profiles-1.0.10.vsix --force
+code --install-extension ai-profiles-1.0.48.vsix
 ```
 
 ### Build from source
-
 ```bash
 cd devstack/vscode-extension
 npm install
@@ -77,14 +94,7 @@ npm run compile
 npx @vscode/vsce package
 ```
 
-Or use the Devstack desktop app: **Settings → VS Code Extension → Build VSIX**
-
-## Publishing to Open VSX
-
-1. Go to https://open-vsx.org/user-settings/tokens
-2. Create a new token
-3. Open Devstack → **Settings → VS Code Extension**
-4. Paste token → Save → **Build & Publish to Open VSX**
+Or use the Devstack desktop app: **Settings → VS Code Extension → Build VSIX**.
 
 ## Data Storage
 
@@ -97,11 +107,24 @@ Profiles are stored in `~/.ai-profiles/profiles.json`:
     "name": "My Profile",
     "provider": "opencode-go",
     "apiKey": "sk-...",
-    "models": ["opencode-go/deepseek-v4-flash", "opencode-go/qwen3.7-max"],
+    "models": ["opencode-go/deepseek-v4-flash"],
     "projectPath": "/path/to/project",
+    "cavemanLevel": 2,
     "notes": "Optional notes",
     "createdAt": 1700000000000,
-    "lastUsed": 1700000000
+    "lastUsed": 1700000000,
+    "rtkEnabled": true,
+    "monthlyLimit": 10,
+    "monthlyUsed": 3.5,
+    "quotaResetDay": 1,
+    "fallbackProfiles": ["other-profile-id"]
   }
 ]
 ```
+
+## Technical Notes
+
+- **RTK (Real-time Token Saver)** is always active — it sets `compaction: { auto: true, prune: true }` in the generated `opencode.jsonc` config so the LLM receives compressed tool results.
+- **Caveman Mode** injects an `instruction` field into the opencode config with increasingly terse system prompts.
+- **Health checks** run before each launch when a fallback chain is configured. If the primary provider fails, the first healthy fallback is used automatically.
+- **Multi-key support for opencode-go**: the extension temporarily swaps the API key in `auth.json` before launching, then the next launch overwrites it again.
