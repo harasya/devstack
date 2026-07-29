@@ -164,5 +164,5 @@
     "vscode:prepublish": "npm run compile",
     "watch": "tsc -watch -p ./"
   },
-  "version": "1.0.47"
+  "version": "1.0.48"
 }
